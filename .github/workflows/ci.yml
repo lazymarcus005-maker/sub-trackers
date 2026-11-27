@@ -1,0 +1,68 @@
+name: CI
+on:
+  push:
+    branches: [main, feat/subtrackers-mvp]
+  pull_request:
+
+jobs:
+  foundation-domain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run test:domain
+      - run: npm run openapi:check
+
+  api-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: subtrackers
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d subtrackers"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Run API migration and integration tests when SUB-005 exists
+        run: |
+          if [ -f apps/api/package.json ]; then
+            npm run db:migrate --workspace=@subtrackers/api
+            npm run test:api
+          else
+            echo 'API integration jobs will activate when SUB-005 adds apps/api.'
+          fi
+
+  mobile-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Run native tests and Expo exports when SUB-006 exists
+        run: |
+          if [ -f apps/mobile/package.json ]; then
+            npm run test:mobile
+            npx expo export --platform ios --platform android --project-dir apps/mobile
+          else
+            echo 'Mobile test/export jobs will activate when SUB-006 adds apps/mobile.'
+          fi

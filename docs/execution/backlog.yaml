@@ -63,7 +63,7 @@ tasks:
     phase: 2
     priority: P0
     agent: software-engineer
-    status: in_progress
+    status: completed
     requirements: [FR-02, FR-03, FR-04, FR-05, FR-09, FR-10, FR-11, FR-12, FR-14, NFR-03, NFR-05]
     depends_on: [SUB-003]
     acceptance_criteria:
@@ -71,14 +71,19 @@ tasks:
       - Core domain implements integer minor-unit money, calendar-date recurrence (Jan 31, leap-year Feb 29, custom intervals), installments, pause/resume/cancel, partial/reversal payments, half-even FX conversion, and normalized/actual/projected analytics
       - Domain unit test coverage >= 90% lines covering all critical financial scenarios
     verification: [lint, typecheck, unit-tests, coverage]
-    evidence: []
+    evidence:
+      - "npm run lint: 0 errors"
+      - "npm run format:check: pass"
+      - "npm run typecheck: 0 errors"
+      - "npm run test:domain: 29/29 pass, 94.41% line coverage (423/448)"
+      - "docker compose config --quiet: valid"
 
   - id: SUB-005
     title: Implement PostgreSQL backend API, migrations, auth, tenant isolation, analytics, sync, and export
     phase: 3
     priority: P0
     agent: software-engineer
-    status: pending
+    status: in_progress
     requirements: [FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-14, FR-15, FR-16, NFR-02, NFR-03, NFR-06, NFR-07]
     depends_on: [SUB-004]
     acceptance_criteria:
