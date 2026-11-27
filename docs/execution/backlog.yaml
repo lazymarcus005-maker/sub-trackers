@@ -1,0 +1,135 @@
+# SubTrackers Persistent Execution Backlog
+# Statuses: pending | ready | in_progress | review | verification | blocked | completed
+
+tasks:
+  - id: SUB-001
+    title: Research Expo, React Native, Node 26 backend, and platform UX compatibility
+    phase: 0
+    priority: P0
+    agent: research
+    status: completed
+    requirements: [NFR-01, NFR-02, NFR-04, NFR-05]
+    depends_on: []
+    acceptance_criteria:
+      - Verifies compatible stable versions for Expo, React Native, Expo Router, SQLite, SecureStore, Notifications on Node 26.8.1
+      - Recommends TypeScript backend stack with PostgreSQL and OpenAPI 3.1
+      - Evaluates iOS HIG, Android Material 3, accessibility, and security risks
+    verification: [doc-review]
+    evidence:
+      - docs/research/tech-feasibility.md
+
+  - id: SUB-002
+    title: Create interactive design reference (docs/design.html) and native UX/UI specification
+    phase: 1
+    priority: P0
+    agent: ux-ui
+    status: completed
+    requirements: [FR-02, FR-06, FR-07, FR-08, FR-14, FR-16, NFR-04]
+    depends_on: []
+    acceptance_criteria:
+      - Produces docs/design.html using exact spec Section 5 tokens and 5-tab IA
+      - Produces docs/ux-ui-spec.md covering mobile, tablet (>=768px), light/dark/system themes, EN/TH i18n, states, and WCAG AA accessibility
+    verification: [doc-review]
+    evidence:
+      - docs/design.html
+      - docs/ux-ui-spec.md
+
+  - id: SUB-003
+    title: Author system architecture, implementation plan, ADRs, and requirement traceability
+    phase: 0
+    priority: P0
+    agent: analyst-architect
+    status: completed
+    requirements: [FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-06, NFR-07]
+    depends_on: [SUB-001, SUB-002]
+    acceptance_criteria:
+      - Produces docs/architecture.md with PostgreSQL + offline SQLite schemas, REST/OpenAPI contracts, auth/tenant isolation, idempotency, and sync protocol
+      - Produces docs/implement-plan.md and docs/adr/ADR-001..005.md
+      - Populates docs/execution/traceability.md mapping FR-01..FR-16 and NFR-01..NFR-07 to modules and tests
+    verification: [gate-g1, gate-g2]
+    evidence:
+      - docs/architecture.md
+      - docs/implement-plan.md
+      - docs/adr/ADR-001-expo-sdk-and-native-verification-boundary.md
+      - docs/adr/ADR-002-monorepo-workspace-and-domain-isolation.md
+      - docs/adr/ADR-003-fastify-postgresql-auth-and-tenant-isolation.md
+      - docs/adr/ADR-004-civil-dates-temporal-and-minor-unit-money.md
+      - docs/adr/ADR-005-offline-sqlite-outbox-idempotency-and-conflicts.md
+      - docs/adr/ADR-006-local-reminders-privacy-and-account-deletion.md
+      - docs/execution/traceability.md
+
+  - id: SUB-004
+    title: Initialize monorepo foundation, Docker PostgreSQL, CI pipeline, and core domain package
+    phase: 2
+    priority: P0
+    agent: software-engineer
+    status: in_progress
+    requirements: [FR-02, FR-03, FR-04, FR-05, FR-09, FR-10, FR-11, FR-12, FR-14, NFR-03, NFR-05]
+    depends_on: [SUB-003]
+    acceptance_criteria:
+      - Monorepo builds with strict TypeScript, lint, formatting, Docker Compose PostgreSQL, and CI workflow
+      - Core domain implements integer minor-unit money, calendar-date recurrence (Jan 31, leap-year Feb 29, custom intervals), installments, pause/resume/cancel, partial/reversal payments, half-even FX conversion, and normalized/actual/projected analytics
+      - Domain unit test coverage >= 90% lines covering all critical financial scenarios
+    verification: [lint, typecheck, unit-tests, coverage]
+    evidence: []
+
+  - id: SUB-005
+    title: Implement PostgreSQL backend API, migrations, auth, tenant isolation, analytics, sync, and export
+    phase: 3
+    priority: P0
+    agent: software-engineer
+    status: pending
+    requirements: [FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-14, FR-15, FR-16, NFR-02, NFR-03, NFR-06, NFR-07]
+    depends_on: [SUB-004]
+    acceptance_criteria:
+      - PostgreSQL migrations apply cleanly on real Docker PostgreSQL
+      - Email auth (register, verify, login, reset, logout, account deletion) with strict workspace isolation
+      - Full REST endpoints with OpenAPI 3.1 spec, idempotency keys, optimistic concurrency, audit events, FX quotes, analytics, sync batch endpoint, and JSON/CSV export
+      - Real PostgreSQL integration tests pass covering tenant isolation, idempotency, partial/reversal, concurrent updates, and deletion
+    verification: [lint, typecheck, integration-tests, openapi-check]
+    evidence: []
+
+  - id: SUB-006
+    title: Implement React Native Expo app shell, design system, all P0 screens, offline sync, and notifications
+    phase: 4
+    priority: P0
+    agent: software-engineer
+    status: pending
+    requirements: [FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, NFR-01, NFR-03, NFR-04, NFR-06]
+    depends_on: [SUB-005]
+    acceptance_criteria:
+      - Native design system with spec tokens, light/dark/system themes, EN/TH localization, >=44pt/48dp targets, tablet >=768px responsive layouts
+      - 5-tab navigation (Home, Recurring, Calendar, Insights, More) plus Auth/Onboarding, Add/Edit sheet, Detail, Transactions, Settings
+      - Real API integration via TanStack Query, SecureStore auth tokens, SQLite local cache + durable offline mutation queue + conflict UI, local reminder notifications with deep links and permission-in-context
+      - Mobile tests pass and Expo iOS/Android bundle export succeeds
+    verification: [lint, typecheck, unit-tests, mobile-bundle-export]
+    evidence: []
+
+  - id: SUB-007
+    title: UX/UI implementation review of all native screens against spec and accessibility rules
+    phase: 7
+    priority: P0
+    agent: ux-ui
+    status: pending
+    requirements: [FR-02, FR-06, FR-07, FR-08, FR-14, FR-16, NFR-04]
+    depends_on: [SUB-006]
+    acceptance_criteria:
+      - Reviews every implemented P0 screen for native HIG/Material compliance, tablet layout, dark/light contrast, font scaling, empty/loading/offline/error states, and screen-reader labels
+      - Records findings and confirms Gate G5 pass (or returns blocking UI fixes)
+    verification: [gate-g5]
+    evidence: []
+
+  - id: SUB-008
+    title: Execute full QA test plan, 22 critical scenarios, security/tenant audit, and release verification report
+    phase: 7
+    priority: P0
+    agent: qa-engineer
+    status: pending
+    requirements: [FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-06, NFR-07]
+    depends_on: [SUB-007]
+    acceptance_criteria:
+      - Produces docs/testing/test-plan.md, docs/testing/test-cases.md, and docs/testing/verification-report.md
+      - Verifies all 22 critical scenarios from Master Prompt Section 11 against real PostgreSQL and mobile test harness
+      - Verifies Gates G3, G4, G5, and documents environment-blocked native binary checks cleanly under G6
+    verification: [gate-g3, gate-g4, gate-g6]
+    evidence: []
