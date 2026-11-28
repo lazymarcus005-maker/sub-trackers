@@ -157,7 +157,7 @@ tasks:
     phase: 7
     priority: P0
     agent: software-engineer
-    status: in_progress
+    status: completed
     requirements: [FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, NFR-04]
     depends_on: [SUB-007, SUB-008]
     acceptance_criteria:
@@ -165,4 +165,65 @@ tasks:
       - Defaults API test DATABASE_URL to Compose port 55432 and keeps cross-workspace single-resource 404 test green
       - Passes lint, format:check, typecheck, domain/api/mobile tests, openapi:check, build, and Expo iOS/Android export
     verification: [lint, typecheck, unit-tests, integration-tests, mobile-bundle-export, gate-g5]
-    evidence: []
+    evidence:
+      - "commit 84d62a0: closed H-01..H-04, H-06..H-07, M-01, M-03, M-04, M-06; default PG port 55432"
+
+  - id: SUB-010
+    title: Gate G5 Round 2 UX/UI re-verification
+    phase: 7
+    priority: P0
+    agent: ux-ui
+    status: completed
+    requirements: [FR-02, FR-06, FR-07, FR-08, FR-13, FR-14, FR-15, FR-16, NFR-04]
+    depends_on: [SUB-009]
+    acceptance_criteria:
+      - Re-verifies H-01..H-09 and M-01/M-03/M-04/M-06 in source
+    verification: [gate-g5]
+    evidence:
+      - "docs/testing/ux-review.md Round 2: 6/9 High closed; H-05, H-08, H-09 isolated for SUB-012"
+
+  - id: SUB-011
+    title: QA final re-verification and CS-20 single-resource 404 confirmation
+    phase: 7
+    priority: P0
+    agent: qa-engineer
+    status: completed
+    requirements: [FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-06, NFR-07]
+    depends_on: [SUB-009]
+    acceptance_criteria:
+      - Runs npm test directly without DATABASE_URL override
+      - Confirms single-resource cross-workspace 404 (CS-20 PASS, DEF-001 closed)
+      - Updates docs/testing/verification-report.md
+    verification: [gate-g3, gate-g4, gate-g6]
+    evidence:
+      - "docs/testing/verification-report.md: 22/22 Critical Scenarios PASS, DEF-001 CLOSED"
+
+  - id: SUB-012
+    title: Close final 3 Gate G5 findings (H-05, H-08, H-09)
+    phase: 7
+    priority: P0
+    agent: software-engineer
+    status: completed
+    requirements: [FR-06, FR-15, FR-16, NFR-04]
+    depends_on: [SUB-010]
+    acceptance_criteria:
+      - Adds semantic table/row/columnheader/cell roles to Recurring tablet table (H-05)
+      - Moves OfflineBanner into AuthenticatedShell covering all tabs and secondary routes (H-08)
+      - Localizes remaining filter, verify/reset, and reversal alert copy (H-09)
+    verification: [lint, typecheck, unit-tests, integration-tests, mobile-bundle-export]
+    evidence:
+      - "commit ede7d4a: 68/68 tests pass (domain 29 @ 94.41%, API 8, mobile 31), build & Expo export pass"
+
+  - id: SUB-013
+    title: Gate G5 Round 3 UX/UI final sign-off
+    phase: 7
+    priority: P0
+    agent: ux-ui
+    status: completed
+    requirements: [FR-06, FR-15, FR-16, NFR-04]
+    depends_on: [SUB-012]
+    acceptance_criteria:
+      - Confirms H-05, H-08, H-09 closed in source and signs off GATE G5 PASS
+    verification: [gate-g5]
+    evidence:
+      - "docs/testing/ux-review.md Round 3: GATE G5 PASS (0 Critical, 0 High)"

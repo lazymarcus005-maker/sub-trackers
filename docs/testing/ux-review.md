@@ -1,13 +1,54 @@
 # SubTrackers — Gate G5 UX/UI Implementation Review
 
 **วันที่ตรวจ:** 2026-11-28  
-**ผล:** **GATE G5 FAIL** — พบ High defects ที่ยังขัดกับข้อกำหนด P0, WCAG AA และ native tablet UX. ไม่ได้แก้ source code ตาม scope.
+**ผลปัจจุบัน:** **GATE G5 PASS — Round 3 Final Sign-Off**. ตรวจ source ยืนยัน H-05, H-08 และ H-09 ปิดครบ; High/Critical ค้าง 0.
+**สถานะรอบแรก:** พบ High 9 / Medium 6; Sections 2–6 เป็น snapshot ก่อน SUB-009 ส่วนผลปัจจุบันให้ยึด Round 2 และ Round 3 ด้านบน/ด้านล่าง.
 
 ## 1. Scope and review method
 
 ตรวจเทียบ source ที่ระบุใน `apps/mobile/app/**`, `apps/mobile/src/theme/**`, `src/i18n/**`, `src/components/**` กับ `docs/spec.md` Section 5 / Section 7 และ `docs/ux-ui-spec.md`. ตรวจเส้นทางเพิ่มเติมที่หน้าจอพึ่งพาเฉพาะเพื่อยืนยัน offline cache และ notification scheduling (`src/api/queries.ts`, `src/storage/sqlite.ts`, `src/notifications/scheduler.ts`). ใช้ source inspection และ contrast calculation; ไม่ได้แก้หรือทดสอบ source behavior บนอุปกรณ์.
 
-**Findings summary:** Critical 0 · High 9 · Medium 6 · Low 0. แถวอ้างอิงด้านล่างเป็น path จาก repository root พร้อมเลขบรรทัดที่ตรวจพบ.
+**ผล Round 2 (ประวัติ):** Critical 0 · High ค้าง 3 · Medium ค้าง 2 (M-02/M-05; ไม่ใช่ gate blockers) · Low 0. Round 3 ปิด High ทั้งสามข้อที่เหลือ. แถวอ้างอิงด้านล่างเป็น path จาก repository root พร้อมเลขบรรทัดที่ตรวจพบ.
+
+## Round 2 Re-Verification — SUB-010
+
+ตรวจ source หลัง SUB-009 ที่ workspace ปัจจุบันโดยตรง ไม่ได้อาศัยผลทดสอบที่ Software Engineer รายงานแทน. สถานะ **PASS** หมายถึงปิด finding รอบแรกได้จาก implementation; **OPEN** หมายถึงยังไม่ผ่านเกณฑ์เดิม.
+
+| Finding | สถานะ | หลักฐานจาก source รอบสอง |
+|---|---|---|
+| H-01 Dark button contrast | **PASS** | `Button` ใช้ `buttonPrimaryText` และ `buttonDangerFill/buttonDangerText` ตาม variant (`apps/mobile/src/components/ui.tsx:121-149`). Dark tokens ใช้ `#0B1F1B` บน `#55B7A5` และ `#FF8A80` บน `#2B0806` (`apps/mobile/src/theme/theme.tsx:32-50`); คำนวณได้ **7.10:1** และ **8.07:1** ตามลำดับ (ผ่าน 4.5:1). |
+| H-02 Insights tables, payment totals, no-op | **PASS** | ปุ่มแสดง/ซ่อนเปิดตาราง Category/Amount/Share และ Month/Actual/Projected ที่มี roles `table/row/columnheader/cell`; payment method totals ใช้ข้อมูลและ format เงิน (`apps/mobile/src/components/dashboard.tsx:588-673`). ไม่พบ `onPress={() => undefined}` ใน Insights. |
+| H-03 Reminder preferences and scheduling | **PASS** | hydrate `remindersEnabled/defaultOffsetsDays` จาก workspace preferences; offsets 7/3/1/0 บันทึกผ่าน API; enable ตรวจ permission, persist, โหลด occurrences และเรียก `scheduleReminders()`; disable persist แล้วเรียก `cancelAllReminders()`; denied state เรียก `Linking.openSettings()` (`apps/mobile/src/components/settings-page.tsx:40-58,300-350,398-455`). |
+| H-04 Add/Edit recurring P0 fields | **PASS** | ทั้ง add/edit ใช้ shared `RecurringForm`; มี 7 type, currency options, cadence/custom interval, category/method selectors, type-specific installment/end-date fields และ valid-date check; amount โหลด/แสดง major units แล้ว `parseMajorAmount` ก่อนส่ง และ PATCH ส่ง version (`apps/mobile/src/components/recurring-form.tsx:13-37,47-80,82-229,241-279`). |
+| H-05 Recurring sort + tablet semantic table | **OPEN — High** | Sort `Next due/Name/Normalized amount` ทำงานและมี control ทั้ง viewport (`apps/mobile/src/components/dashboard.tsx:228-319`). แต่ tablet header ใช้เพียง `accessibilityRole="header"`, ไม่มีกลุ่ม `table`, `row`, `columnheader`/`cell` สำหรับ Recurring; row เป็น Card และ nested text (`apps/mobile/src/components/dashboard.tsx:281-289,320-357`). ยังไม่ตรงกับ semantic table ที่ gate กำหนด. |
+| H-06 Home 7/30d upcoming | **PASS** | เลือก 7/30 วันได้, query occurrence ช่วง 30 วันแล้ว filter ตามตัวเลือก, แสดงปุ่มรายการที่นำทางไป `/recurring/[id]` (`apps/mobile/src/components/dashboard.tsx:39-53,119-155`). |
+| H-07 Missing finance data, formatting, FX as-of | **PASS** | Insights แสดง unknown แทนค่าขาด, format เงินผ่าน `formatMinorMoney`, มี FX as-of/source (`apps/mobile/src/components/dashboard.tsx:558-565,674-689`); Detail ก็ format ยอดและแสดง unknown/as-of/source (`apps/mobile/app/recurring/[id]/index.tsx:45-46,112-116`). ไม่พบ fallback เป็นศูนย์สำหรับค่า missing FX/unknown/category. |
+| H-08 Offline, sync, error/empty, cache | **OPEN — High** | Banner แยก pending/error/conflict และ Retry (`apps/mobile/src/components/ui.tsx:222-289`); error states/Retry แยกจาก empty ใน Recurring/Calendar/Insights/Transactions/Detail; occurrences และ insights มี SQLite cache (`apps/mobile/src/api/queries.ts:36-85`). อย่างไรก็ตาม banner mount เฉพาะ `(tabs)/_layout.tsx:25`; route รองอย่าง `recurring/new`, detail/edit, `payments/*`, `settings/*` เป็น sibling screens ใน root Stack (`apps/mobile/app/_layout.tsx:32-55`) จึงไม่มี banner ระดับแอปเมื่อเปิดหน้าเหล่านั้น. ข้อกำหนด global ยังไม่ผ่าน. |
+| H-09 EN/TH P0 localization | **OPEN — High** | Dictionary มีคำแปลเพิ่มและ UI labels ใช้ wrapper แปลในหลายหน้า; อย่างไรก็ตาม filter category/method ยังส่ง placeholder/accessibility label ภาษาอังกฤษตรง ๆ (`apps/mobile/src/components/dashboard.tsx:213-225`). Verify/reset password แสดง success/error messages ตรงโดยไม่ผ่าน `t()` (`apps/mobile/app/(auth)/verify-email.tsx:9,29-42`; `reset-password.tsx:27-42`); reversal alert ก็ hardcode ภาษาอังกฤษ (`apps/mobile/app/payments/index.tsx:73-78`). Workflow ภาษาไทยจึงยังปะปนภาษาอังกฤษ. |
+| M-01 System theme/status bar/persistence | **PASS** | Theme mode hydrate/save ใน SQLite และ resolve ตาม OS; StatusBar ใช้ `resolvedScheme` จึงถูกต้องทั้ง explicit/system (`apps/mobile/src/theme/theme.tsx:56-78`; `apps/mobile/app/_layout.tsx:31`). ภาษา hydrate/save ด้วย local preference (`src/i18n/i18n.tsx:555-575`). |
+| M-03 Destructive confirmations/action impact | **PASS** | Archive category และ payment method ใช้ `Alert.alert` พร้อมผลกระทบเฉพาะรายการ (`apps/mobile/src/components/settings-page.tsx:162-183,272-294`); Detail แยกข้อความ Pause/Resume/Cancel/Archive (`apps/mobile/app/recurring/[id]/index.tsx:130-155`). |
+| M-04 Calendar status and agenda navigation | **PASS** | วันมีจำนวน occurrence และ status counts ใน accessible label; Agenda entries เป็นปุ่มเปิด Detail (`apps/mobile/src/components/dashboard.tsx:500-540`). |
+| M-06 Interactive text/link semantics | **PASS** | Stat action มี button role และ minHeight 44 (`apps/mobile/src/components/dashboard.tsx:10-29`); Register sign-in navigation เป็น Pressable `link` มี label + 44pt height (`apps/mobile/app/(auth)/register.tsx:29-36`). |
+
+### Round 2 blockers — closed in Round 3
+
+- **H-05:** เพิ่ม native-accessible table/grid semantics ให้ column headers และ data cells บน Tablet; header และแต่ละ row ต้องสอดคล้องกัน.
+- **H-08:** ย้าย OfflineBanner ไปยัง authenticated app shell ที่ครอบคลุม tab และ secondary stack routes (หรือทำให้ banner อยู่ถาวรที่ root) และคง pending/error/conflict แยก.
+- **H-09:** localize filter placeholders/labels, verify/reset success + error feedback และ transaction reversal dialog ทุกข้อความที่ผู้ใช้เห็น.
+
+ข้อที่เหลือ Medium จากรอบแรก: M-02 (onboarding มี currency/timezone preset จำกัด) และ M-05 (loading/error/keyboard behavior ยังไม่สม่ำเสมอบางหน้า); M-01, M-03, M-04, M-06 ผ่านการตรวจรอบสอง. ทั้งหมดไม่ใช่ Gate G5 blocking finding.
+
+## Round 3 Final Sign-Off — SUB-013
+
+ตรวจ source ปัจจุบันของ `apps/mobile` เฉพาะ H-05/H-08/H-09 ที่ค้างจาก Round 2. ผลด้านล่างเป็นการตรวจ implementation จริง; ไม่ได้นับผล test report แทน source review.
+
+| Finding | สถานะ | การยืนยันจาก source |
+|---|---|---|
+| H-05 Recurring Tablet semantic table | **CLOSED** | เมื่อ `width >= 768` Recurring render `accessibilityRole="table"` พร้อม label ตาราง, header เป็น `row` ที่มี label, และแต่ละหัวใช้ `columnheader`; data records เป็น `row` พร้อม label และทุก cell ใช้ `cell` พร้อมชื่อคอลัมน์ที่สอดคล้องกับค่า. คอลัมน์ทั้งเจ็ด Name/Type/Amount/Cadence/Next due/Status/Action มีลำดับเดียวกันทั้ง header และ values (`apps/mobile/src/components/dashboard.tsx:313-375`). Phone ยังคง list/card branch. |
+| H-08 OfflineBanner coverage | **CLOSED** | `RootStack` วาง `AuthenticatedShell` ครอบ `<Stack>` หลัง auth guard (`apps/mobile/app/_layout.tsx:25-63`). `AuthenticatedShell` แสดง banner เมื่อ authenticated และวาง children stack ต่อด้านล่าง (`apps/mobile/src/components/authenticated-shell.tsx:6-17`); Home/Recurring/Calendar/Insights/More และ secondary screens ทั้งหมดเป็น Stack children จึงอยู่ใน shell เดียว. Tab layout ไม่ mount banner ซ้ำ. |
+| H-09 EN/TH localization of Round 2 gaps | **CLOSED** | Dashboard filters ใช้ `t(...)` สำหรับ category/method labels และ placeholders (`apps/mobile/src/components/dashboard.tsx:239-255`). Verify-email เรียก `t(...)` กับ initial/success/error copy (`apps/mobile/app/(auth)/verify-email.tsx:7-45`); reset-password ทำเช่นเดียวกันกับ request/reset success/error (`apps/mobile/app/(auth)/reset-password.tsx:6-48`); transaction reversal alert ใช้ `t(...)` กับ title/body/buttons/reason (`apps/mobile/app/payments/index.tsx:75-86`). Keys ที่เกี่ยวข้องมีค่าแปลทั้ง `enExtra` และ `thExtra` (`apps/mobile/src/i18n/i18n.tsx:483-506,571-592`). |
+
+**ผล:** H-05/H-08/H-09 ปิดครบ; High/Critical ค้าง 0. Medium M-02/M-05 เป็นข้อเสนอแนะที่ไม่บล็อก Gate G5.
 
 ## 2. Critical / High findings — block G5
 
@@ -69,7 +110,7 @@ Home แสดง `upcoming7Days` เป็นยอด/count card แต่ไ�
 
 ### M-01 — System theme ไม่อัปเดต status bar ให้ตาม system และ theme ไม่ persist
 
-Root เลือก status bar style จาก `mode === 'dark'` เท่านั้น: [`apps/mobile/app/_layout.tsx:11-32`](../../apps/mobile/apps/mobile/app/_layout.tsx#L11). เมื่อ mode=`system` แต่ OS dark, status bar ยังใช้ `dark` content. `ThemeProvider` เริ่ม state เป็น `system` ทุก mount และไม่ hydrate preference: [`apps/mobile/src/theme/theme.tsx:39-52`](../../apps/mobile/src/theme/theme.tsx#L39). Preference ถูกส่ง API ตอนกด Save แต่ theme mode หลัง app restart ไม่โหลดกลับ (`settings-page.tsx:37-73`).
+Root เลือก status bar style จาก `mode === 'dark'` เท่านั้น: [`apps/mobile/app/_layout.tsx:11-32`](../../apps/mobile/app/_layout.tsx#L11). เมื่อ mode=`system` แต่ OS dark, status bar ยังใช้ `dark` content. `ThemeProvider` เริ่ม state เป็น `system` ทุก mount และไม่ hydrate preference: [`apps/mobile/src/theme/theme.tsx:39-52`](../../apps/mobile/src/theme/theme.tsx#L39). Preference ถูกส่ง API ตอนกด Save แต่ theme mode หลัง app restart ไม่โหลดกลับ (`settings-page.tsx:37-73`).
 
 ### M-02 — Preferences ยังเป็น text input และ onboarding มีเพียง preset สองชุด
 
@@ -148,12 +189,12 @@ Calendar แสดง status badges แยกจาก calendar grid โดย�
 
 **Low:** none recorded.
 
-## 7. Verdict and verification limits
+## 7. Current verdict and verification limits
 
-### **GATE G5 FAIL**
+### **GATE G5 PASS — Round 3 Final Sign-Off**
 
-Gate cannot pass until H-01 through H-09 are resolved and reviewed again. Highest-risk blockers are the failing Dark-theme button contrast, no-op Insights controls, reminder enable button that does not schedule, incomplete Add/Edit P0 forms, absent recurring tablet table, missing Home upcoming range/list, zero substitution for missing financial data, incomplete offline/error status handling, and untranslated Thai workflows.
+Round 2 confirmed H-01–H-04 and H-06–H-07 closed; Round 3 source review now confirms H-05, H-08 and H-09 closed. **No Critical or High G5 finding remains.** M-01, M-03, M-04 and M-06 are also closed; M-02 and M-05 remain non-blocking Medium recommendations.
 
-**Not verified on hardware:** `docs/execution/blockers.md` records no full Xcode/iOS device and no Android SDK/physical device. Accordingly, this review does not claim native iOS/Android binary build, safe-area/keyboard behavior, VoiceOver/TalkBack, 200% Dynamic Type, reduced-motion or physical hitbox validation. Expo bundle export and project tests were not rerun for this review; the verdict is from source-level implementation inspection plus contrast calculations.
+**Hardware limits:** `docs/execution/blockers.md` records BLK-001/BLK-002: no full Xcode/iOS device and no Android SDK/physical device. This sign-off does not claim native iOS/Android binary build, safe-area/keyboard behavior, VoiceOver/TalkBack, 200% Dynamic Type, reduced-motion or physical hitbox validation. Round 3 used source inspection only; tests and Expo export were not rerun during this review.
 
-**Files changed:** only `docs/testing/ux-review.md` (new report). No source under `apps/` or `packages/` was modified; no commit/push was run.
+**Scope:** only `docs/testing/ux-review.md` was edited in this review. No source under `apps/` or `packages/` was modified; no commit/push was run.

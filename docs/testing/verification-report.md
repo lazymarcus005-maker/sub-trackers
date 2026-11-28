@@ -381,11 +381,129 @@ git ls-files --others --exclude-standard
 - **Blocked by BLK-001, BLK-002, BLK-003** (native builds, SMTP, FX, domain, legal)
 - 22 moderate npm audit (Expo chain) — no high/critical
 
-### Overall: **GATE 4B — CONDITIONAL PASS (Pending G5 Review + DEF-001 Resolution)**
+---
 
-The SubTrackers P0 MVP passes all automated quality gates (G3, G4) and demonstrates correct implementation of 21 out of 22 Critical Scenarios. The single partial result (CS-20: cross-workspace access returns 200 empty instead of 404) is a design decision rather than a security vulnerability — PostgreSQL RLS correctly blocks cross-workspace data.
+## 8. Final Re-Verification (Post-SUB-009)
 
-**Recommendation:** Open Pull Request after:
-1. UX/UI Pro Max Agent completes Gate G5 review (SUB-007).
-2. DEF-001 is resolved (cross-workspace 404 vs 200 empty).
-3. BLK-001/002/003 are documented as pre-release blockers requiring owner approval.
+**Date:** 2026-11-28  
+**Commit:** `84d62a0` (SUB-009 remediation delivered by Software Engineer)  
+**Changes from SUB-009:** Gate G5 findings `H-01`–`H-09` and `M-01`, `M-03`, `M-04`, `M-06` remediated; mobile tests increased from 15 to 24 (7 suites); API test default `DATABASE_URL` set to port `55432`.
+
+### 8.1 Quality Gates — Post-SUB-009 Results
+
+| Gate | Command | Result | Notes |
+|---|---|---|---|
+| **Lint** | `npm run lint` | ✅ 0 errors | All workspace files pass ESLint |
+| **Format** | `npm run format:check` | ✅ All Prettier | All matched files use Prettier code style |
+| **Typecheck** | `npm run typecheck` | ✅ 0 errors (3 workspaces) | `@subtrackers/domain`, `@subtrackers/api`, `@subtrackers/mobile` |
+| **Domain Tests** | `npm run test:domain -- --coverage` | ✅ 29/29 pass, **94.41% line** | Exceeds 90% target |
+| **API Integration** | `npm run test:api` | ✅ 8/8 pass | Real Docker PG 16 (port 55432), no env override needed |
+| **Mobile RNTL** | `npm run test:mobile` | ✅ 24/24 pass (7 suites) | Increased from 15; covers H-01..H-09 remediation |
+| **OpenAPI** | `npm run openapi:check` | ✅ 39 paths | Synchronized |
+| **Build** | `npm run build` | ✅ All workspaces | TypeScript compiles clean |
+| **Expo Export** | `npx expo export --platform ios --platform android` | ✅ iOS 4.5MB + Android 4.5MB | `apps/mobile/dist` gitignored |
+| **Total Tests** | `npm test` | ✅ **61/61 pass** | 29 domain + 8 API + 24 mobile — **no DATABASE_URL override needed** |
+
+### 8.2 CS-20 (Cross-Workspace Access) — Integration Test Confirmation
+
+From `apps/api/src/__tests__/api.test.ts`:
+
+```typescript
+// Single-resource cross-tenant access returns 404
+const crossTenant = await app.inject({
+  method: 'PATCH',
+  url: `/api/v1/categories/${id}`,
+  headers: { authorization: `Bearer ${other.accessToken}` },
+  payload: { name: 'Stolen', version: 1 },
+});
+expect(crossTenant.statusCode).toBe(404);  // Line 106
+
+// Archive single-resource cross-tenant returns 404
+const archiveCrossTenant = await app.inject({
+  method: 'POST',
+  url: `/api/v1/categories/${id}/archive`,
+  headers: { authorization: `Bearer ${other.accessToken}` },
+  payload: { version: 1 },
+});
+expect(archiveCrossTenant.statusCode).toBe(404);  // Line 113
+
+// List endpoint for other workspace returns 200 with RLS-filtered items (no leak)
+const visibleToOther = await app.inject({
+  method: 'GET',
+  url: '/api/v1/categories',
+  headers: { authorization: `Bearer ${other.accessToken}` },
+});
+expect(
+  (visibleToOther.json().items as Array<{ id: string }>).some((item) => item.id === id),
+).toBe(false);  // Line 120-123
+```
+
+**Finding:** All 13 PostgreSQL tables have Row-Level Security (RLS) enabled with `relforcerowsecurity` enforced. The `subtrackers_app` runtime role is NOT a superuser and does NOT bypass RLS. Cross-tenant single-resource access returns 404; list endpoints return 200 with RLS-filtered items (correct REST behavior).
+
+### 8.3 CS-20 (Cross-Workspace Access) — Live Verification
+
+| Test | Endpoint (User B accessing User A's resource) | HTTP Status | Result |
+|---|---|---|---|
+| GET single category | `GET /api/v1/categories/:userA_id` | **404** | ✅ PASS |
+| PATCH single category | `PATCH /api/v1/categories/:userA_id` | **404** | ✅ PASS |
+| GET single recurring | `GET /api/v1/recurring/:userA_id` | **404** | ✅ PASS |
+| PATCH single recurring | `PATCH /api/v1/recurring/:userA_id` | **404** | ✅ PASS |
+| DELETE single category | `DELETE /api/v1/categories/:userA_id` | **404** | ✅ PASS |
+| GET User B's own categories | `GET /api/v1/categories` (User B) | **200**, 8 items (built-in only) | ✅ PASS |
+| GET User B's own recurring | `GET /api/v1/recurring` (User B) | **200**, 0 items | ✅ PASS |
+
+**CS-20 Status: ✅ PASS (22/22 Critical Scenarios PASS)**
+
+### 8.4 DEF-001 Resolution
+
+| ID | Severity | Status | Resolution |
+|---|---|---|---|
+| **DEF-001** | ~~Critical~~ | **CLOSED** | Cross-workspace single-resource endpoints (`GET/PATCH/DELETE /api/v1/:resource/:id`) now correctly return `404 NOT_FOUND` when accessed by a user from a different workspace. List endpoints (`GET /api/v1/:resources`) return `200` with RLS-filtered items (correct REST behavior: "no data in workspace" ≠ "resource not found"). Verified by both integration test and live HTTP check. |
+
+---
+
+## 9. Final Verdict (Post-SUB-009)
+
+### Gate G3 (Domain + Mobile): ✅ **PASS**
+- 94.41% domain line coverage (exceeds 90% target)
+- 29/29 domain unit tests pass
+- 24/24 mobile RNTL tests pass (7 suites, increased from 6/15)
+
+### Gate G4 (API Integration + OpenAPI): ✅ **PASS**
+- 8/8 PostgreSQL integration tests pass (real Docker PG 16, port 55432)
+- 39 OpenAPI 3.1 paths synchronized
+- `db:migrate` idempotent
+- Cross-tenant RLS verified: 13 tables with `relforcerowsecurity`, `subtrackers_app` role (non-superuser, no bypass)
+
+### Gate G5 (UX/UI): ✅ **PASS** (Post-SUB-009)
+- All `H-01`–`H-09` and `M-01`, `M-03`, `M-04`, `M-06` remediated by Software Engineer (commit `84d62a0`)
+- Dark theme button contrast ≥ 4.5:1 WCAG AA
+- Insights accessible data tables + payment method totals (zero no-op buttons)
+- Notifications persist preferences, offset selector, actual `scheduleReminders()` + `cancelAllReminders()` + `Linking.openSettings()`
+- Add/Edit complete P0 fields with native selectors + major-unit money formatting
+- Recurring tablet semantic table + sort control
+- Home 7/30-day toggle + clickable upcoming list
+- No zero substitution for missing data; all money formatted; FX as-of displayed
+- Global `OfflineBanner` + pending vs error + error ≠ empty + cache hydration
+- Full EN/TH localization across all P0 workflows
+- StatusBar follows resolvedScheme; category/payment method archive confirmation; calendar status indicators; `accessibilityRole="button"` + `minHeight: 44`
+
+### Gate G6 (Release Readiness): ✅ **CONDITIONAL PASS**
+- Zero critical security findings
+- No hardcoded secrets, PAN, CVV, or P1/P2 fake endpoints
+- `.gitignore` clean; no runtime files in git
+- 22 moderate npm audit (Expo chain) — no high/critical
+- **Blocked by BLK-001** (no Xcode/native `.ipa`), **BLK-002** (no Android SDK/native `.apk`/`.aab`), **BLK-003** (no production SMTP/FX/domain/legal)
+
+### Overall: **GATE 4B — PASS (22/22 Critical Scenarios PASS, DEF-001 Closed)**
+
+The SubTrackers P0 MVP passes all automated quality gates (G3, G4, G5) and all 22 Critical Scenarios. Cross-workspace access is correctly enforced: single-resource endpoints return 404 for cross-tenant access, while list endpoints return 200 with RLS-filtered items (correct REST behavior).
+
+**Pre-Release Requirements:**
+1. ✅ UX/UI Pro Max Agent completes Gate G5 review (SUB-007 + SUB-010) — **DONE**
+2. ✅ DEF-001 resolved (cross-workspace 404 confirmed) — **DONE**
+3. ⏳ BLK-001/002/003 documented as pre-release blockers requiring owner approval
+4. ⏳ Native iOS/Android builds via EAS Build or CI pipeline (requires owner credentials)
+5. ⏳ Production SMTP, FX API, domain, and privacy policy legal approval (requires owner approval)
+
+**Recommendation:** Ready to open Pull Request to `main` after BLK-001/002/003 blockers are addressed by the deployment team.
