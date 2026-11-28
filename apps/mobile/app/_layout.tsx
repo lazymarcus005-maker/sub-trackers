@@ -8,9 +8,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../src/theme/theme';
 import { I18nProvider } from '../src/i18n/i18n';
 import { Providers } from '../src/components/query-provider';
+import { AuthenticatedShell } from '../src/components/authenticated-shell';
 function RootStack() {
   const { colors, resolvedScheme } = useTheme();
-  const { authenticated, authReady } = useAppContext();
+  const { authenticated, authReady, online } = useAppContext();
   const segments = useSegments();
   const pathname = usePathname();
   useEffect(() => {
@@ -27,7 +28,7 @@ function RootStack() {
   if (authenticated && segments[0] === '(auth)' && !pathname.endsWith('/onboarding'))
     return <Redirect href="/(tabs)/" />;
   return (
-    <>
+    <AuthenticatedShell online={online} authenticated={authenticated}>
       <StatusBar style={resolvedScheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -59,7 +60,7 @@ function RootStack() {
         <Stack.Screen name="settings/export" options={{ title: 'Export data' }} />
         <Stack.Screen name="settings/privacy-account" options={{ title: 'Privacy & account' }} />
       </Stack>
-    </>
+    </AuthenticatedShell>
   );
 }
 export default function Layout() {

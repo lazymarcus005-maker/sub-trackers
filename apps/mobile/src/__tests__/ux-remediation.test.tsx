@@ -1,5 +1,5 @@
 import React from 'react';
-import { Dimensions, Linking, Text } from 'react-native';
+import { Alert, Dimensions, Linking, Text } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { HomeScreen, InsightsScreen, RecurringScreen } from '../components/dashboard';
 import { Button } from '../components/ui';
@@ -13,10 +13,15 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { notificationPermission, scheduleReminders } from '../notifications/scheduler';
 import SignIn from '../../app/(auth)/sign-in';
+import VerifyEmail from '../../app/(auth)/verify-email';
+import ResetPassword from '../../app/(auth)/reset-password';
+import Transactions from '../../app/payments';
+import { AuthenticatedShell } from '../components/authenticated-shell';
 
 jest.mock('expo-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  router: { push: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
+  useLocalSearchParams: () => ({}),
 }));
 jest.mock('../api/queries', () => ({
   useOverview: jest.fn(),
@@ -263,6 +268,91 @@ describe('SUB-009 mobile remediation', () => {
     expect(view.getAllByText('เข้าสู่ระบบ')).toHaveLength(2);
     expect(view.getByRole('button', { name: 'ลืมรหัสผ่าน?' })).toBeTruthy();
     expect(view.getByRole('button', { name: 'ยืนยันอีเมล' })).toBeTruthy();
+  });
+
+  it('shows OfflineBanner in the authenticated root shell around secondary routes only', async () => {
+    const view = await wrapped(
+      <AuthenticatedShell online={false} authenticated>
+        <Text>settings/preferences</Text>
+      </AuthenticatedShell>,
+    );
+    expect(view.getByText('ออฟไลน์ · จะซิงก์เมื่อเชื่อมต่อ')).toBeTruthy();
+    expect(view.getByText('settings/preferences')).toBeTruthy();
+    view.unmount();
+  });
+
+  it('localizes recurring category and payment method filter labels in Thai', async () => {
+    (useRecurring as jest.Mock).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { items: [] },
+    });
+    const filters = await wrapped(<RecurringScreen />);
+    expect(filters.getByLabelText('กรองตามหมวดหมู่')).toBeTruthy();
+    expect(filters.getByLabelText('กรองตามวิธีชำระเงิน')).toBeTruthy();
+    filters.unmount();
+  });
+
+  it('localizes verification start and success messages in Thai', async () => {
+    const verify = await wrapped(<VerifyEmail />);
+    expect(verify.getByText('ตรวจสอบอีเมลเพื่อยืนยันบัญชี')).toBeTruthy();
+    await fireEvent.press(verify.getByRole('button', { name: 'ยืนยันแล้ว' }));
+    await waitFor(() => expect(verify.getByText('ยืนยันอีเมลแล้ว กรุณาเข้าสู่ระบบต่อ')).toBeTruthy());
+    verify.unmount();
+  });
+
+  it('localizes verification errors in Thai', async () => {
+    (api as jest.Mock).mockRejectedValueOnce(new Error('server error'));
+    const failedVerify = await wrapped(<VerifyEmail />);
+    await fireEvent.press(failedVerify.getByRole('button', { name: 'ยืนยันแล้ว' }));
+    await waitFor(() =>
+      expect(failedVerify.getByText('ยืนยันอีเมลไม่สำเร็จ ตรวจสอบลิงก์แล้วลองอีกครั้ง')).toBeTruthy(),
+    );
+    failedVerify.unmount();
+  });
+
+  it('localizes reset success in Thai', async () => {
+    const reset = await wrapped(<ResetPassword />);
+    const resetButtonLabels = reset
+      .getAllByRole('button')
+      .map((button) => button.props.accessibilityLabel);
+    expect(resetButtonLabels).toContain('ส่งลิงก์ตั้งรหัสผ่านใหม่');
+    await fireEvent.press(reset.getByRole('button', { name: 'ส่งลิงก์ตั้งรหัสผ่านใหม่' }));
+    await waitFor(() => expect(reset.getByText('หากบัญชีนี้มีอยู่ ระบบส่งลิงก์ตั้งรหัสผ่านใหม่แล้ว')).toBeTruthy());
+    reset.unmount();
+  });
+
+  it('localizes reset-password errors in Thai', async () => {
+    const reset = await wrapped(<ResetPassword />);
+    (api as jest.Mock).mockRejectedValueOnce(new Error('server error'));
+    await fireEvent.press(reset.getByRole('button', { name: 'บันทึกรหัสผ่านใหม่' }));
+    await waitFor(() =>
+      expect(reset.getByText('ตั้งรหัสผ่านใหม่ไม่สำเร็จ ตรวจสอบรหัสแล้วลองอีกครั้ง')).toBeTruthy(),
+    );
+    reset.unmount();
+  });
+
+  it('localizes transaction reversal Alert title, message, and actions in Thai', async () => {
+    (useQuery as jest.Mock).mockReturnValue({
+      data: {
+        items: [{ id: 'txn-1', entryKind: 'payment', amountMinor: '1000', currency: 'THB' }],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(),
+    });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const transactions = await wrapped(<Transactions />);
+    await fireEvent.press(transactions.getByRole('button', { name: 'กลับรายการ' }));
+    expect(alert).toHaveBeenCalledWith(
+      'กลับรายการชำระหรือไม่',
+      'การกลับรายการจะถูกบันทึกไว้ในประวัติ',
+      expect.arrayContaining([
+        expect.objectContaining({ text: 'คงรายการชำระไว้' }),
+        expect.objectContaining({ text: 'กลับรายการ' }),
+      ]),
+    );
+    alert.mockRestore();
   });
 
   it('loads Edit recurring in major units and PATCHes exact minor units with the current version', async () => {

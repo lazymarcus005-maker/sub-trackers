@@ -189,6 +189,36 @@ export function RecurringScreen() {
   const [sortBy, setSortBy] = useState<'due' | 'name' | 'amount'>('due');
   const data = q.data as
     { items?: Record<string, unknown>[]; reportingCurrency?: string } | undefined;
+  const visibleItems = [...(data?.items ?? [])]
+    .filter(
+      (item) =>
+        String(item.name ?? '')
+          .toLocaleLowerCase()
+          .includes(search.toLocaleLowerCase()) &&
+        (statusFilter === 'all' || item.status === statusFilter) &&
+        (typeFilter === 'all' || item.type === typeFilter) &&
+        String(item.categoryName ?? '')
+          .toLocaleLowerCase()
+          .includes(categoryFilter.toLocaleLowerCase()) &&
+        String(item.paymentMethodName ?? '')
+          .toLocaleLowerCase()
+          .includes(methodFilter.toLocaleLowerCase()),
+    )
+    .sort((a, b) =>
+      sortBy === 'name'
+        ? String(a.name ?? '').localeCompare(String(b.name ?? ''))
+        : sortBy === 'amount'
+          ? BigInt(String(a.normalizedMonthlyMinor ?? '-1')) <
+            BigInt(String(b.normalizedMonthlyMinor ?? '-1'))
+            ? -1
+            : BigInt(String(a.normalizedMonthlyMinor ?? '-1')) >
+                BigInt(String(b.normalizedMonthlyMinor ?? '-1'))
+              ? 1
+              : 0
+          : String(a.nextDueDate ?? a.firstDueDate ?? '').localeCompare(
+              String(b.nextDueDate ?? b.firstDueDate ?? ''),
+            ),
+    );
   return (
     <Page
       title={t('recurring')}
@@ -211,15 +241,15 @@ export function RecurringScreen() {
       />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <TextInput
-          accessibilityLabel="Filter by category"
-          placeholder="Category"
+          accessibilityLabel={t('Filter by category')}
+          placeholder={t('Category')}
           value={categoryFilter}
           onChangeText={setCategoryFilter}
           style={{ ...filterStyle(colors), flex: 1, minWidth: 140 }}
         />
         <TextInput
-          accessibilityLabel="Filter by payment method"
-          placeholder="Payment method"
+          accessibilityLabel={t('Filter by payment method')}
+          placeholder={t('Payment method')}
           value={methodFilter}
           onChangeText={setMethodFilter}
           style={{ ...filterStyle(colors), flex: 1, minWidth: 140 }}
@@ -279,45 +309,73 @@ export function RecurringScreen() {
         </Card>
       ) : null}
       {width >= 768 ? (
-        <View style={{ flexDirection: 'row', gap: 4, padding: 10 }}>
-          {['Name', 'Type', 'Amount', 'Cadence', 'Next due', 'Status', 'Action'].map((column) => (
-            <AppText key={column} accessibilityRole="header" style={{ flex: 1, fontWeight: '700' }}>
-              {t(column)}
-            </AppText>
-          ))}
+        <View accessibilityRole="table" accessibilityLabel={t('Recurring items')}>
+          <View
+            accessibilityRole="row"
+            accessibilityLabel={t('Recurring table headers')}
+            style={{ flexDirection: 'row', gap: 4, padding: 10 }}
+          >
+            {['Name', 'Type', 'Amount', 'Cadence', 'Next due', 'Status', 'Action'].map((column) => (
+              <AppText
+                key={column}
+                accessibilityRole="columnheader"
+                style={{ flex: 1, fontWeight: '700' }}
+              >
+                {t(column)}
+              </AppText>
+            ))}
+          </View>
+          {visibleItems.map((item) => {
+            const values = [
+              String(item.name ?? '—'),
+              t(String(item.type ?? '—')),
+              item.expectedAmountMinor == null
+                ? t('unknown')
+                : formatMinorMoney(
+                    String(item.expectedAmountMinor),
+                    String(item.currency ?? data?.reportingCurrency ?? 'THB'),
+                  ),
+              t(String(item.cadenceUnit ?? '—')),
+              String(item.nextDueDate ?? item.firstDueDate ?? '—'),
+              t(String(item.status ?? '—')),
+              t('Open'),
+            ];
+            const openDetail = () =>
+              router.push({ pathname: '/recurring/[id]', params: { id: String(item.id) } });
+            return (
+              <View
+                key={String(item.id)}
+                accessibilityRole="row"
+                accessibilityLabel={values.join(' · ')}
+                style={{
+                  flexDirection: 'row',
+                  gap: 4,
+                  alignItems: 'center',
+                  padding: 10,
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.border,
+                }}
+              >
+                {values.map((value, index) => (
+                  <View
+                    key={index}
+                    accessibilityRole="cell"
+                    accessibilityLabel={`${t(['Name', 'Type', 'Amount', 'Cadence', 'Next due', 'Status', 'Action'][index] ?? 'Action')}: ${value}`}
+                    style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}
+                  >
+                    {index === 6 ? (
+                      <Button title={value} variant="secondary" onPress={openDetail} />
+                    ) : (
+                      <AppText>{value}</AppText>
+                    )}
+                  </View>
+                ))}
+              </View>
+            );
+          })}
         </View>
-      ) : null}
-      {(data?.items ?? [])
-        .filter(
-          (item) =>
-            String(item.name ?? '')
-              .toLocaleLowerCase()
-              .includes(search.toLocaleLowerCase()) &&
-            (statusFilter === 'all' || item.status === statusFilter) &&
-            (typeFilter === 'all' || item.type === typeFilter) &&
-            String(item.categoryName ?? '')
-              .toLocaleLowerCase()
-              .includes(categoryFilter.toLocaleLowerCase()) &&
-            String(item.paymentMethodName ?? '')
-              .toLocaleLowerCase()
-              .includes(methodFilter.toLocaleLowerCase()),
-        )
-        .sort((a, b) =>
-          sortBy === 'name'
-            ? String(a.name ?? '').localeCompare(String(b.name ?? ''))
-            : sortBy === 'amount'
-              ? BigInt(String(a.normalizedMonthlyMinor ?? '-1')) <
-                BigInt(String(b.normalizedMonthlyMinor ?? '-1'))
-                ? -1
-                : BigInt(String(a.normalizedMonthlyMinor ?? '-1')) >
-                    BigInt(String(b.normalizedMonthlyMinor ?? '-1'))
-                  ? 1
-                  : 0
-              : String(a.nextDueDate ?? a.firstDueDate ?? '').localeCompare(
-                  String(b.nextDueDate ?? b.firstDueDate ?? ''),
-                ),
-        )
-        .map((item) => (
+      ) : (
+        visibleItems.map((item) => (
           <Link
             key={String(item.id)}
             href={{ pathname: '/recurring/[id]', params: { id: String(item.id) } }}
@@ -330,36 +388,10 @@ export function RecurringScreen() {
                 router.push({ pathname: '/recurring/[id]', params: { id: String(item.id) } })
               }
             >
-              {width >= 768 ? (
-                <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-                  {[
-                    String(item.name ?? '—'),
-                    String(item.type ?? '—'),
-                    item.expectedAmountMinor == null
-                      ? t('unknown')
-                      : formatMinorMoney(
-                          String(item.expectedAmountMinor),
-                          String(item.currency ?? 'THB'),
-                        ),
-                    String(item.cadenceUnit ?? '—'),
-                    String(item.nextDueDate ?? item.firstDueDate ?? '—'),
-                    String(item.status ?? '—'),
-                    t('Open'),
-                  ].map((cell, index) => (
-                    <AppText
-                      key={index}
-                      accessibilityLabel={`${['Name', 'Type', 'Amount', 'Cadence', 'Next due', 'Status', 'Action'][index]}: ${cell}`}
-                      style={{ flex: 1, minHeight: 44, textAlignVertical: 'center' }}
-                    >
-                      {cell}
-                    </AppText>
-                  ))}
-                </View>
-              ) : null}
               <View
                 style={{
-                  flexDirection: listView || width >= 768 ? 'column' : 'row',
-                  alignItems: listView || width >= 768 ? 'stretch' : 'center',
+                  flexDirection: listView ? 'column' : 'row',
+                  alignItems: listView ? 'stretch' : 'center',
                   gap: 12,
                 }}
               >
@@ -378,7 +410,7 @@ export function RecurringScreen() {
                       )
                     : t('unknown')}
                 </AppText>
-                {width >= 768 || listView ? (
+                {listView ? (
                   <AppText style={{ color: colors.muted }}>
                     {String(item.cadenceUnit ?? '')} ·{' '}
                     {String(item.nextDueDate ?? item.firstDueDate ?? '—')} ·{' '}
@@ -392,7 +424,8 @@ export function RecurringScreen() {
               <Badge label={String(item.status ?? t('scheduled'))} />
             </Card>
           </Link>
-        ))}
+        ))
+      )}
       {!q.isLoading && !q.isError && !data?.items?.length ? (
         <EmptyState title={t('empty')} action={() => router.push('/recurring/new')} />
       ) : null}

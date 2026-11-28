@@ -7,7 +7,9 @@ import { parseMajorAmount } from '@subtrackers/domain';
 import { formatMinorMoney } from '@subtrackers/domain';
 import { Alert, View } from 'react-native';
 import { Button, Card, Field, Label, Page } from '../../src/components/ui';
+import { useI18n } from '../../src/i18n/i18n';
 export default function Transactions() {
+  const { t } = useI18n();
   const [correctionId, setCorrectionId] = useState('');
   const [amount, setAmount] = useState('');
   const [paidDate, setPaidDate] = useState(new Date().toISOString().slice(0, 10));
@@ -71,16 +73,16 @@ export default function Transactions() {
     </Page>
   );
   function reverse(transaction: Record<string, unknown>) {
-    Alert.alert('Reverse payment?', 'A reversal is recorded as an audit entry.', [
-      { text: 'Keep payment', style: 'cancel' },
+    Alert.alert(t('Reverse payment?'), t('A reversal is recorded as an audit entry.'), [
+      { text: t('Keep payment'), style: 'cancel' },
       {
-        text: 'Reverse',
+        text: t('Reverse'),
         style: 'destructive',
         onPress: () =>
           void api(`/api/v1/transactions/${transaction.id}/reverse`, {
             method: 'POST',
             idempotencyKey: Crypto.randomUUID(),
-            body: JSON.stringify({ reason: 'User requested reversal' }),
+            body: JSON.stringify({ reason: t('User requested reversal') }),
           }).then(() => q.refetch()),
       },
     ]);

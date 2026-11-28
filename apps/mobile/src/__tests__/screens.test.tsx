@@ -76,7 +76,20 @@ describe('primary screen layouts', () => {
     (useRecurring as jest.Mock).mockReturnValue({
       isLoading: false,
       isError: false,
-      data: { items: [] },
+      data: {
+        items: [
+          {
+            id: 'rec-1',
+            name: 'Music',
+            type: 'subscription',
+            expectedAmountMinor: '72000',
+            currency: 'THB',
+            cadenceUnit: 'monthly',
+            nextDueDate: '2026-12-10',
+            status: 'active',
+          },
+        ],
+      },
     });
     (useOccurrences as jest.Mock).mockReturnValue({
       isLoading: false,
@@ -85,12 +98,19 @@ describe('primary screen layouts', () => {
     });
     Dimensions.set({ window: { width: 820, height: 1024, scale: 1, fontScale: 1 } });
     const tablet = await renderScreen(<RecurringScreen />);
-    expect(tablet.getByRole('header', { name: 'ชื่อ' })).toBeTruthy();
+    expect(JSON.stringify(tablet.toJSON())).toContain('"accessibilityRole":"table"');
+    expect(tablet.getByRole('columnheader', { name: 'ชื่อ' })).toBeTruthy();
+    expect(tablet.getByRole('columnheader', { name: 'จำนวนเงิน' })).toBeTruthy();
+    expect(JSON.stringify(tablet.toJSON())).toContain('"accessibilityRole":"row"');
+    const renderedTable = JSON.stringify(tablet.toJSON());
+    expect(renderedTable).toContain('"accessibilityRole":"cell"');
+    expect(renderedTable).toContain('ชื่อ: Music');
+    expect(renderedTable).toContain('จำนวนเงิน: THB');
     tablet.unmount();
 
     Dimensions.set({ window: { width: 390, height: 844, scale: 1, fontScale: 1 } });
     const phone = await renderScreen(<RecurringScreen />);
-    expect(phone.queryByRole('header', { name: 'ชื่อ' })).toBeNull();
+    expect(phone.queryByRole('columnheader', { name: 'ชื่อ' })).toBeNull();
     phone.unmount();
   });
 });
