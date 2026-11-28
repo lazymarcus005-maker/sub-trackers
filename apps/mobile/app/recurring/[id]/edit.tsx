@@ -1,49 +1,30 @@
-import { useState } from 'react';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Page, Card, Field, Button } from '../../../src/components/ui';
 import { api } from '../../../src/api/client';
+import { RecurringForm } from '../../../src/components/recurring-form';
+import { Button, Card, Page, Skeleton } from '../../../src/components/ui';
+import { useI18n } from '../../../src/i18n/i18n';
 export default function EditRecurring() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { t } = useI18n();
   const q = useQuery({
     queryKey: ['recurring', id],
     queryFn: () => api<Record<string, unknown>>(`/api/v1/recurring/${id}`),
   });
-  const d = q.data?.definition as Record<string, unknown> | undefined;
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  if (!d)
+  const initial = q.data?.definition as Record<string, unknown> | undefined;
+  if (q.isLoading)
     return (
-      <Page title="Edit recurring">
+      <Page title={t('Edit recurring')}>
+        <Skeleton />
+      </Page>
+    );
+  if (q.error || !initial)
+    return (
+      <Page title={t('Edit recurring')}>
         <Card>
-          <Button title="Retry" onPress={() => void q.refetch()} />
+          <Button title={t('Retry')} onPress={() => void q.refetch()} />
         </Card>
       </Page>
     );
-  return (
-    <Page title="Edit recurring">
-      <Card>
-        <Field label="Name" value={name || String(d.name ?? '')} onChangeText={setName} />
-        <Field
-          label="Amount in minor units"
-          value={amount || String(d.expectedAmountMinor ?? '')}
-          onChangeText={setAmount}
-          keyboardType="number-pad"
-        />
-        <Button
-          title="Save"
-          onPress={() =>
-            void api(`/api/v1/recurring/${id}`, {
-              method: 'PATCH',
-              body: JSON.stringify({
-                version: Number(d.version),
-                ...(name ? { name } : {}),
-                ...(amount ? { expectedAmountMinor: amount } : {}),
-              }),
-            }).then(() => router.back())
-          }
-        />
-      </Card>
-    </Page>
-  );
+  return <RecurringForm id={String(id)} initial={initial} />;
 }

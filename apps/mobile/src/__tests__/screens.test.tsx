@@ -2,7 +2,7 @@ import React from 'react';
 import { Dimensions } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { HomeScreen, RecurringScreen } from '../components/dashboard';
-import { useOverview, useRecurring } from '../api/queries';
+import { useOverview, useRecurring, useOccurrences } from '../api/queries';
 import { router } from 'expo-router';
 import { ThemeProvider } from '../theme/theme';
 import { I18nProvider } from '../i18n/i18n';
@@ -27,6 +27,8 @@ jest.mock('../components/query-provider', () => ({
 }));
 jest.mock('../storage/sqlite', () => ({
   getLocalDb: jest.fn().mockRejectedValue(new Error('SQLite is unavailable in this unit test')),
+  getLocalPreference: jest.fn().mockResolvedValue(null),
+  setLocalPreference: jest.fn().mockResolvedValue(undefined),
 }));
 
 async function renderScreen(screen: React.ReactElement) {
@@ -54,6 +56,11 @@ describe('primary screen layouts', () => {
         overdueCount: 0,
       },
     });
+    (useOccurrences as jest.Mock).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { items: [] },
+    });
     const view = await renderScreen(<HomeScreen />);
 
     expect(view.getByText(/2,896/)).toBeTruthy();
@@ -66,15 +73,24 @@ describe('primary screen layouts', () => {
   });
 
   it('shows table headings at tablet width and hides them on phone width', async () => {
-    (useRecurring as jest.Mock).mockReturnValue({ data: { items: [] } });
+    (useRecurring as jest.Mock).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { items: [] },
+    });
+    (useOccurrences as jest.Mock).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { items: [] },
+    });
     Dimensions.set({ window: { width: 820, height: 1024, scale: 1, fontScale: 1 } });
     const tablet = await renderScreen(<RecurringScreen />);
-    expect(tablet.getByText(/Name · Type · Amount/)).toBeTruthy();
+    expect(tablet.getByRole('header', { name: 'ชื่อ' })).toBeTruthy();
     tablet.unmount();
 
     Dimensions.set({ window: { width: 390, height: 844, scale: 1, fontScale: 1 } });
     const phone = await renderScreen(<RecurringScreen />);
-    expect(phone.queryByText(/Name · Type · Amount/)).toBeNull();
+    expect(phone.queryByRole('header', { name: 'ชื่อ' })).toBeNull();
     phone.unmount();
   });
 });

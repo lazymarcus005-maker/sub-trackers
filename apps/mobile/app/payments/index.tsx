@@ -1,9 +1,11 @@
+import { AppText } from '../../src/components/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../src/api/client';
 import * as Crypto from 'expo-crypto';
 import { parseMajorAmount } from '@subtrackers/domain';
-import { Alert, Text, View } from 'react-native';
+import { formatMinorMoney } from '@subtrackers/domain';
+import { Alert, View } from 'react-native';
 import { Button, Card, Field, Label, Page } from '../../src/components/ui';
 export default function Transactions() {
   const [correctionId, setCorrectionId] = useState('');
@@ -17,42 +19,54 @@ export default function Transactions() {
   });
   return (
     <Page title="Transactions">
+      {q.isError ? (
+        <Card>
+          <AppText>Could not load transactions.</AppText>
+          <Button title="Retry" onPress={() => void q.refetch()} />
+        </Card>
+      ) : null}
       <Card>
         <Label>Date paid · Service · Actual · Currency · Method · Audit</Label>
-        {(q.data?.items ?? []).map((x) => (
-          <View key={String(x.id)} style={{ gap: 6, paddingVertical: 8 }}>
-            <Text>
-              {String(x.paidDate)} · {String(x.definitionName ?? 'Recurring')} ·{' '}
-              {String(x.amountMinor)} {String(x.currency)} · {String(x.entryKind)}
-            </Text>
-            {x.entryKind === 'payment' && !x.reversedTransactionId ? (
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button title="Reverse" variant="danger" onPress={() => reverse(x)} />
-                <Button
-                  title="Correct"
-                  variant="secondary"
-                  onPress={() => {
-                    setCorrectionId(String(x.id));
-                    setAmount('');
-                    setPaidDate(String(x.paidDate ?? new Date().toISOString().slice(0, 10)));
-                    setReason('');
-                  }}
-                />
-              </View>
-            ) : null}
-            {correctionId === String(x.id) ? (
-              <Card>
-                <Label>Correct payment</Label>
-                <Field label="Corrected amount" value={amount} onChangeText={setAmount} />
-                <Field label="Paid date · YYYY-MM-DD" value={paidDate} onChangeText={setPaidDate} />
-                <Field label="Reason" value={reason} onChangeText={setReason} />
-                {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-                <Button title="Save correction" onPress={() => void correct(x)} />
-                <Button title="Cancel" variant="secondary" onPress={() => setCorrectionId('')} />
-              </Card>
-            ) : null}
-          </View>
-        ))}
+        {!q.isError &&
+          (q.data?.items ?? []).map((x) => (
+            <View key={String(x.id)} style={{ gap: 6, paddingVertical: 8 }}>
+              <AppText>
+                {String(x.paidDate)} · {String(x.definitionName ?? 'Recurring')} ·{' '}
+                {formatMinorMoney(String(x.amountMinor), String(x.currency))} ·{' '}
+                {String(x.entryKind)}
+              </AppText>
+              {x.entryKind === 'payment' && !x.reversedTransactionId ? (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Button title="Reverse" variant="danger" onPress={() => reverse(x)} />
+                  <Button
+                    title="Correct"
+                    variant="secondary"
+                    onPress={() => {
+                      setCorrectionId(String(x.id));
+                      setAmount('');
+                      setPaidDate(String(x.paidDate ?? new Date().toISOString().slice(0, 10)));
+                      setReason('');
+                    }}
+                  />
+                </View>
+              ) : null}
+              {correctionId === String(x.id) ? (
+                <Card>
+                  <Label>Correct payment</Label>
+                  <Field label="Corrected amount" value={amount} onChangeText={setAmount} />
+                  <Field
+                    label="Paid date · YYYY-MM-DD"
+                    value={paidDate}
+                    onChangeText={setPaidDate}
+                  />
+                  <Field label="Reason" value={reason} onChangeText={setReason} />
+                  {error ? <AppText accessibilityRole="alert">{error}</AppText> : null}
+                  <Button title="Save correction" onPress={() => void correct(x)} />
+                  <Button title="Cancel" variant="secondary" onPress={() => setCorrectionId('')} />
+                </Card>
+              ) : null}
+            </View>
+          ))}
       </Card>
     </Page>
   );

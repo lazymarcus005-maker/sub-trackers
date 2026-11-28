@@ -1,13 +1,17 @@
-import { useState } from 'react';
-import { Share, Text } from 'react-native';
+import { AppText } from './ui';
+import { useEffect, useState } from 'react';
+import { Alert, Linking, Share, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useI18n } from '../i18n/i18n';
 import { useTheme } from '../theme/theme';
 import { api, signOut } from '../api/client';
 import { useAppContext, queryClient } from './query-provider';
 import { Button, Card, Field, Label, Page } from './ui';
-import { notificationPermission } from '../notifications/scheduler';
-import { cancelAllReminders } from '../notifications/scheduler';
+import {
+  cancelAllReminders,
+  notificationPermission,
+  scheduleReminders,
+} from '../notifications/scheduler';
 import { wipeLocalData } from '../storage/sqlite';
 export function SettingsPage({ kind }: { kind: string }) {
   const { t, language, setLanguage } = useI18n();
@@ -25,6 +29,43 @@ export function SettingsPage({ kind }: { kind: string }) {
   const [editLast4, setEditLast4] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [remindersEnabled, setRemindersEnabled] = useState(false);
+  const [reminderOffsets, setReminderOffsets] = useState<number[]>([3, 0]);
+  const [permissionDenied, setPermissionDenied] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+  const in30Days = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const workspaceQuery = useQuery({
+    queryKey: ['workspace-preferences'],
+    queryFn: () => api<Record<string, unknown>>('/api/v1/workspace'),
+    enabled: kind === 'notifications' || kind === 'preferences',
+  });
+  const occurrencesQuery = useQuery({
+    queryKey: ['notification-occurrences', today, in30Days],
+    queryFn: () =>
+      api<{ items?: Record<string, unknown>[] }>(
+        `/api/v1/occurrences?from=${today}&to=${in30Days}`,
+      ),
+    enabled: kind === 'notifications',
+  });
+  useEffect(() => {
+    if (!workspaceQuery.data) return;
+    const prefs = workspaceQuery.data.notificationPreferences as
+      Record<string, unknown> | undefined;
+    if (prefs) {
+      setRemindersEnabled(prefs.remindersEnabled === true);
+      const saved = prefs.defaultOffsetsDays;
+      if (Array.isArray(saved))
+        setReminderOffsets(saved.filter((x): x is number => typeof x === 'number'));
+    }
+    const ws = workspaceQuery.data.workspace as Record<string, unknown> | undefined;
+    if (typeof ws?.reportingCurrency === 'string') setReportingCurrency(ws.reportingCurrency);
+    if (typeof ws?.timezone === 'string') setTimezone(ws.timezone);
+    if (kind === 'preferences') {
+      if (ws?.theme === 'light' || ws?.theme === 'dark' || ws?.theme === 'system')
+        setMode(ws.theme);
+      if (ws?.language === 'en' || ws?.language === 'th') setLanguage(ws.language);
+    }
+  }, [workspaceQuery.data, kind, setMode, setLanguage]);
   const path =
     kind === 'categories' ? 'categories' : kind === 'payment-methods' ? 'payment-methods' : '';
   const query = useQuery({
@@ -92,9 +133,9 @@ export function SettingsPage({ kind }: { kind: string }) {
           {(query.data?.items ?? []).map((x) => (
             <Card key={String(x.id)}>
               <Label>{String(x.name)}</Label>
-              <Text>
+              <AppText>
                 {x.isBuiltin ? 'Built-in' : 'Custom'} · {x.archivedAt ? 'Archived' : 'Active'}
-              </Text>
+              </AppText>
               {editingId === String(x.id) ? (
                 <Field label="Category name" value={editName} onChangeText={setEditName} />
               ) : null}
@@ -122,12 +163,24 @@ export function SettingsPage({ kind }: { kind: string }) {
                 title="Archive"
                 variant="secondary"
                 onPress={() =>
-                  void api(`/api/v1/categories/${x.id}/archive`, {
-                    method: 'POST',
-                    body: JSON.stringify({ version: Number(x.version ?? 1) }),
-                  })
-                    .then(() => void query.refetch())
-                    .catch((e) => setMessage((e as Error).message))
+                  Alert.alert(
+                    t('Archive category?'),
+                    `${String(x.name)} · ${t('Archive category impact')}`,
+                    [
+                      { text: t('cancel'), style: 'cancel' },
+                      {
+                        text: t('Archive'),
+                        style: 'destructive',
+                        onPress: () =>
+                          void api(`/api/v1/categories/${x.id}/archive`, {
+                            method: 'POST',
+                            body: JSON.stringify({ version: Number(x.version ?? 1) }),
+                          })
+                            .then(() => void query.refetch())
+                            .catch((e) => setMessage((e as Error).message)),
+                      },
+                    ],
+                  )
                 }
               />
             </Card>
@@ -146,10 +199,10 @@ export function SettingsPage({ kind }: { kind: string }) {
               keyboardType="number-pad"
               maxLength={4}
             />
-            <Text>
+            <AppText>
               Only nickname, type, and optional last four digits are stored. Never enter a full card
               number or CVV.
-            </Text>
+            </AppText>
             <Button
               title="Add payment method"
               onPress={() =>
@@ -173,9 +226,9 @@ export function SettingsPage({ kind }: { kind: string }) {
           {(query.data?.items ?? []).map((x) => (
             <Card key={String(x.id)}>
               <Label>{String(x.nickname)}</Label>
-              <Text>
+              <AppText>
                 {String(x.methodType)} · •••• {String(x.last4 ?? '')}
-              </Text>
+              </AppText>
               {editingId === String(x.id) ? (
                 <>
                   <Field label="Nickname" value={editName} onChangeText={setEditName} />
@@ -220,10 +273,24 @@ export function SettingsPage({ kind }: { kind: string }) {
                 title="Archive"
                 variant="secondary"
                 onPress={() =>
-                  void api(`/api/v1/payment-methods/${x.id}/archive`, {
-                    method: 'POST',
-                    body: JSON.stringify({ version: Number(x.version ?? 1) }),
-                  }).then(() => void query.refetch())
+                  Alert.alert(
+                    t('Archive payment method?'),
+                    `${String(x.nickname)} · ${t('Archive payment method impact')}`,
+                    [
+                      { text: t('cancel'), style: 'cancel' },
+                      {
+                        text: t('Archive'),
+                        style: 'destructive',
+                        onPress: () =>
+                          void api(`/api/v1/payment-methods/${x.id}/archive`, {
+                            method: 'POST',
+                            body: JSON.stringify({ version: Number(x.version ?? 1) }),
+                          })
+                            .then(() => void query.refetch())
+                            .catch((e) => setMessage((e as Error).message)),
+                      },
+                    ],
+                  )
                 }
               />
             </Card>
@@ -233,40 +300,63 @@ export function SettingsPage({ kind }: { kind: string }) {
       {kind === 'notifications' ? (
         <Card>
           <Label>Reminders</Label>
-          <Text>
+          <AppText>
             Default offsets: 3 days before and on the due day. Permission is requested only after
             you enable your first reminder.
-          </Text>
+          </AppText>
           <Button
-            title="Enable reminders"
-            onPress={() =>
-              void notificationPermission().then((v) =>
-                setMessage(
-                  v === 'granted'
-                    ? 'Notifications enabled.'
-                    : 'Notifications are disabled in system settings. In-app reminders remain available.',
-                ),
-              )
-            }
+            title={remindersEnabled ? 'Disable reminders' : 'Enable reminders'}
+            variant={remindersEnabled ? 'secondary' : 'primary'}
+            onPress={() => void updateReminders(!remindersEnabled, reminderOffsets)}
           />
-          <Button
-            title="Disable reminders"
-            variant="secondary"
-            onPress={() =>
-              void api('/api/v1/workspace/preferences', {
-                method: 'PATCH',
-                body: JSON.stringify({ remindersEnabled: false }),
-              }).then(() => setMessage('Reminders disabled.'))
-            }
-          />
+          <Label>Days before due</Label>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[7, 3, 1, 0].map((offset) => (
+              <Button
+                key={offset}
+                title={`${offset}d`}
+                variant={reminderOffsets.includes(offset) ? 'primary' : 'secondary'}
+                accessibilityLabel={`${offset} days before due`}
+                onPress={() => {
+                  const next = reminderOffsets.includes(offset)
+                    ? reminderOffsets.filter((value) => value !== offset)
+                    : [...reminderOffsets, offset].sort((a, b) => b - a);
+                  if (remindersEnabled) void updateReminders(true, next);
+                  else {
+                    void api('/api/v1/workspace/preferences', {
+                      method: 'PATCH',
+                      body: JSON.stringify({ defaultOffsetsDays: next }),
+                    })
+                      .then(() => setReminderOffsets(next))
+                      .catch((e) => setMessage((e as Error).message));
+                  }
+                }}
+              />
+            ))}
+          </View>
+          {permissionDenied ? (
+            <Button
+              title="Open Settings"
+              variant="secondary"
+              onPress={() => void Linking.openSettings()}
+            />
+          ) : null}
+          {occurrencesQuery.isLoading ? <AppText>Loading upcoming reminders…</AppText> : null}
+          {occurrencesQuery.error ? (
+            <Button
+              title="Retry"
+              variant="secondary"
+              onPress={() => void occurrencesQuery.refetch()}
+            />
+          ) : null}
         </Card>
       ) : null}
       {kind === 'export' ? (
         <Card>
-          <Text>
+          <AppText>
             Export your own workspace data. JSON preserves structured values; CSV includes a UTF-8
             BOM.
-          </Text>
+          </AppText>
           <Button title="Share JSON export" onPress={() => void exportData('json')} />
           <Button
             title="Share CSV export"
@@ -277,19 +367,19 @@ export function SettingsPage({ kind }: { kind: string }) {
       ) : null}
       {kind === 'privacy-account' ? (
         <Card>
-          <Text>
+          <AppText>
             Account deletion permanently removes your account and workspace data. Re-enter your
             password and type DELETE to confirm.
-          </Text>
+          </AppText>
           <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
           <Field label="Confirmation phrase" value={confirmation} onChangeText={setConfirmation} />
           <Button title="Delete account" variant="danger" onPress={() => void deleteAccount()} />
         </Card>
       ) : null}
       {message ? (
-        <Text accessibilityRole="alert" style={{ color: colors.text }}>
+        <AppText accessibilityRole="alert" style={{ color: colors.text }}>
           {message}
-        </Text>
+        </AppText>
       ) : null}
     </Page>
   );
@@ -301,6 +391,70 @@ export function SettingsPage({ kind }: { kind: string }) {
         message: typeof result === 'string' ? result : JSON.stringify(result, null, 2),
       });
       setMessage('Export ready to share.');
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+  async function updateReminders(enabled: boolean, offsets: number[]) {
+    try {
+      if (!enabled) {
+        await api('/api/v1/workspace/preferences', {
+          method: 'PATCH',
+          body: JSON.stringify({ remindersEnabled: false, defaultOffsetsDays: offsets }),
+        });
+        await cancelAllReminders();
+        setRemindersEnabled(false);
+        setPermissionDenied(false);
+        setMessage('Reminders disabled.');
+        await workspaceQuery.refetch();
+        return;
+      }
+      const permission = await notificationPermission();
+      if (permission !== 'granted') {
+        setPermissionDenied(true);
+        setMessage(
+          'Notifications are disabled in system settings. Open Settings to allow reminders.',
+        );
+        return;
+      }
+      await api('/api/v1/workspace/preferences', {
+        method: 'PATCH',
+        body: JSON.stringify({ remindersEnabled: true, defaultOffsetsDays: offsets }),
+      });
+      const result = await occurrencesQuery.refetch();
+      const list = (result.data?.items ?? []) as Record<string, unknown>[];
+      const ws = workspaceQuery.data?.workspace as Record<string, unknown> | undefined;
+      await cancelAllReminders();
+      let scheduled = 0;
+      for (const item of list) {
+        if (
+          !item.definitionId ||
+          !item.id ||
+          !item.dueDate ||
+          item.status === 'paid' ||
+          item.status === 'skipped'
+        )
+          continue;
+        const ids = await scheduleReminders(
+          String(item.definitionId),
+          String(item.id),
+          String(item.dueDate).slice(0, 10),
+          String(ws?.timezone ?? 'Asia/Bangkok'),
+          offsets,
+          String(
+            (workspaceQuery.data?.notificationPreferences as Record<string, unknown> | undefined)
+              ?.reminderLocalTime ?? '09:00',
+          ),
+        );
+        scheduled += ids.length;
+      }
+      setRemindersEnabled(true);
+      setReminderOffsets(offsets);
+      setPermissionDenied(false);
+      setMessage(
+        scheduled ? 'Notifications enabled and scheduled.' : 'No upcoming reminder dates found.',
+      );
+      await workspaceQuery.refetch();
     } catch (e) {
       setMessage((e as Error).message);
     }

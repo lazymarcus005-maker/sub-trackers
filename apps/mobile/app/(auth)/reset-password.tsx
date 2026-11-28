@@ -1,5 +1,5 @@
+import { AppText } from '../../src/components/ui';
 import { useState } from 'react';
-import { Text } from 'react-native';
 import { Page, Card, Field, Button } from '../../src/components/ui';
 import { api } from '../../src/api/client';
 export default function ResetPassword() {
@@ -41,7 +41,7 @@ export default function ResetPassword() {
               .catch((e) => setMessage((e as Error).message))
           }
         />
-        <Text>{message}</Text>
+        <AppText>{message}</AppText>
       </Card>
     </Page>
   );

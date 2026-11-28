@@ -1,6 +1,6 @@
+import { AppText } from '../../src/components/ui';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Text } from 'react-native';
 import { Page, Card, Field, Button } from '../../src/components/ui';
 import { api } from '../../src/api/client';
 export default function VerifyEmail() {
@@ -10,7 +10,7 @@ export default function VerifyEmail() {
   return (
     <Page title="Verify email">
       <Card>
-        <Text>{message}</Text>
+        <AppText>{message}</AppText>
         <Field
           label="Verification token"
           value={token}

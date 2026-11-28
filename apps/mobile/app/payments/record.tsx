@@ -1,6 +1,6 @@
+import { AppText } from '../../src/components/ui';
 import { useRef, useState } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
-import { Text } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { parseMajorAmount } from '@subtrackers/domain';
@@ -24,7 +24,7 @@ export default function RecordPayment() {
   return (
     <Page title="Record payment">
       <Card>
-        <Text>Record an actual payment. This does not initiate a bank payment.</Text>
+        <AppText>Record an actual payment. This does not initiate a bank payment.</AppText>
         <Field label="Amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
         <Field label="Currency" value={currency} onChangeText={setCurrency} />
         <Field label="Paid date · YYYY-MM-DD" value={paidDate} onChangeText={setPaidDate} />
@@ -34,7 +34,7 @@ export default function RecordPayment() {
           variant="secondary"
           onPress={() => setUnknown(!unknown)}
         />
-        {error ? <Text accessibilityRole="alert">{error}</Text> : null}
+        {error ? <AppText accessibilityRole="alert">{error}</AppText> : null}
         <Button title="Save payment" onPress={() => void submit()} />
       </Card>
     </Page>

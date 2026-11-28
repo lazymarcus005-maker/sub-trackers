@@ -1,9 +1,12 @@
+import { AppText } from '../../src/components/ui';
 import { useState } from 'react';
 import { Link, router } from 'expo-router';
-import { Text } from 'react-native';
+import { Pressable } from 'react-native';
+import { useI18n } from '../../src/i18n/i18n';
 import { Page, Card, Field, Button } from '../../src/components/ui';
 import { api } from '../../src/api/client';
 export default function Register() {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,9 +28,17 @@ export default function Register() {
           onChangeText={setPassword}
           secureTextEntry
         />
-        <Text>{error}</Text>
+        <AppText>{error}</AppText>
         <Button title="Create account" onPress={() => void create()} />
-        <Link href="/(auth)/sign-in">Sign in</Link>
+        <Link href="/(auth)/sign-in" asChild>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={t('Sign in')}
+            style={{ minHeight: 44, justifyContent: 'center' }}
+          >
+            <AppText>Sign in</AppText>
+          </Pressable>
+        </Link>
       </Card>
     </Page>
   );

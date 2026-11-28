@@ -6,7 +6,7 @@ pg.types.setTypeParser(1082, (value) => value);
 export const pool = new Pool({
   connectionString:
     process.env.DATABASE_URL ??
-    'postgres://subtrackers_app:subtrackers_runtime_local_only@127.0.0.1:5432/subtrackers',
+    'postgres://subtrackers_app:subtrackers_runtime_local_only@127.0.0.1:55432/subtrackers',
   max: Number(process.env.PG_POOL_MAX ?? 10),
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,

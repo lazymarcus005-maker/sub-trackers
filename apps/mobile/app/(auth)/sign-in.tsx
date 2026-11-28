@@ -1,6 +1,7 @@
+import { AppText } from '../../src/components/ui';
 import { useState } from 'react';
-import { Link, router } from 'expo-router';
-import { KeyboardAvoidingView, Platform, Text } from 'react-native';
+import { router } from 'expo-router';
+import { KeyboardAvoidingView, Platform } from 'react-native';
 import { Page, Card, Field, Button } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n/i18n';
 import { signIn } from '../../src/api/client';
@@ -16,9 +17,9 @@ export default function SignIn() {
     <Page title="SubTrackers">
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Card>
-          <Text accessibilityRole="header" style={{ fontSize: 22, fontWeight: '700' }}>
+          <AppText accessibilityRole="header" style={{ fontSize: 22, fontWeight: '700' }}>
             Sign in
-          </Text>
+          </AppText>
           <Field
             label={t('email')}
             value={email}
@@ -35,11 +36,23 @@ export default function SignIn() {
             autoComplete="password"
             onSubmitEditing={() => void submit()}
           />
-          {error ? <Text accessibilityRole="alert">{error}</Text> : null}
+          {error ? <AppText accessibilityRole="alert">{error}</AppText> : null}
           <Button title={busy ? '…' : t('signIn')} disabled={busy} onPress={() => void submit()} />
-          <Link href="/(auth)/register">{t('register')}</Link>
-          <Link href="/(auth)/reset-password">Forgot password?</Link>
-          <Link href="/(auth)/verify-email">Verify email</Link>
+          <Button
+            title={t('register')}
+            variant="secondary"
+            onPress={() => router.push('/(auth)/register')}
+          />
+          <Button
+            title="Forgot password?"
+            variant="secondary"
+            onPress={() => router.push('/(auth)/reset-password')}
+          />
+          <Button
+            title="Verify email"
+            variant="secondary"
+            onPress={() => router.push('/(auth)/verify-email')}
+          />
         </Card>
       </KeyboardAvoidingView>
     </Page>

@@ -784,6 +784,16 @@ export async function registerFinanceRoutes(app: FastifyInstance): Promise<void>
             selectedMonth,
           );
         const output = mapForMonth(month);
+        const fxQuoteRows = data.quotes as Array<Record<string, unknown>>;
+        const latestFxDate =
+          fxQuoteRows
+            .map((quote) => String(quote.rateDate ?? ''))
+            .filter(Boolean)
+            .sort()
+            .at(-1) ?? null;
+        const fxSources = [
+          ...new Set(fxQuoteRows.map((quote) => String(quote.source ?? '')).filter(Boolean)),
+        ];
         const monthlyActualVsProjected = Array.from({ length: span + 1 }, (_, index) => {
           const selectedMonth = start.add({ months: index }).toString();
           const summary = mapForMonth(selectedMonth);
@@ -803,7 +813,11 @@ export async function registerFinanceRoutes(app: FastifyInstance): Promise<void>
           paymentMethodTotals: output.paymentMethodTotals,
           excludedUnknownItems: output.unknownAmountCount,
           missingFxItems: output.missingFxCount,
-          fxMetadata: { staleThresholdDays: 7 },
+          fxMetadata: {
+            staleThresholdDays: 7,
+            asOf: latestFxDate,
+            source: fxSources.length ? fxSources.join(', ') : null,
+          },
         });
       });
     },

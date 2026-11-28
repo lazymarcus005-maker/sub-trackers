@@ -1,5 +1,5 @@
+import { AppText } from '../../src/components/ui';
 import { router } from 'expo-router';
-import { Text } from 'react-native';
 import { Page, Card, Button, Label } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n/i18n';
 import { signOut } from '../../src/api/client';
@@ -21,7 +21,7 @@ export default function More() {
     <Page title={t('more')}>
       <Card>
         <Label>SubTrackers</Label>
-        <Text>Personal recurring expenses · Offline-ready</Text>
+        <AppText>Personal recurring expenses · Offline-ready</AppText>
       </Card>
       {settings.map(([route, title]) => (
         <Button

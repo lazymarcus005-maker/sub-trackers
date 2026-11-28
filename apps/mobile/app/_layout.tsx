@@ -9,7 +9,7 @@ import { ThemeProvider, useTheme } from '../src/theme/theme';
 import { I18nProvider } from '../src/i18n/i18n';
 import { Providers } from '../src/components/query-provider';
 function RootStack() {
-  const { mode, colors } = useTheme();
+  const { colors, resolvedScheme } = useTheme();
   const { authenticated, authReady } = useAppContext();
   const segments = useSegments();
   const pathname = usePathname();
@@ -28,7 +28,7 @@ function RootStack() {
     return <Redirect href="/(tabs)/" />;
   return (
     <>
-      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={resolvedScheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.surface },

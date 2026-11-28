@@ -1,38 +1,55 @@
+import { AppText } from './ui';
 import { Link, router } from 'expo-router';
-import { Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { TextInput, View, useWindowDimensions } from 'react-native';
 import { useState } from 'react';
 import { formatMinorMoney } from '@subtrackers/domain';
 import { useOverview, useRecurring, useOccurrences, useInsights } from '../api/queries';
 import { useTheme } from '../theme/theme';
 import { useI18n } from '../i18n/i18n';
-import { useAppContext } from './query-provider';
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Label,
-  OfflineBanner,
-  Page,
-  ServiceInitialAvatar,
-  Skeleton,
-} from './ui';
+import { Badge, Button, Card, EmptyState, Label, Page, ServiceInitialAvatar, Skeleton } from './ui';
 function Stat({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) {
   const { colors } = useTheme();
   return (
     <Card style={{ flex: 1, minWidth: 140 }}>
-      <Text style={{ color: colors.muted }}>{label}</Text>
-      <Text onPress={onPress} style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>
-        {value}
-      </Text>
+      <AppText style={{ color: colors.muted }}>{label}</AppText>
+      {onPress ? (
+        <AppText
+          accessibilityRole="button"
+          onPress={onPress}
+          style={{
+            minHeight: 44,
+            color: colors.text,
+            fontSize: 20,
+            fontWeight: '800',
+            textAlignVertical: 'center',
+          }}
+        >
+          {value}
+        </AppText>
+      ) : (
+        <AppText style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>{value}</AppText>
+      )}
     </Card>
   );
 }
 export function HomeScreen() {
   const { colors } = useTheme();
   const { t, language } = useI18n();
-  const { online } = useAppContext();
   const q = useOverview();
+  const [upcomingDays, setUpcomingDays] = useState<7 | 30>(7);
+  const todayDate = new Date().toISOString().slice(0, 10);
+  const horizon = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const upcomingQuery = useOccurrences(todayDate, horizon);
+  const upcomingItems = (
+    (upcomingQuery.data as { items?: Record<string, unknown>[] } | undefined)?.items ?? []
+  )
+    .filter(
+      (item) =>
+        String(item.dueDate ?? '') >= todayDate &&
+        String(item.dueDate ?? '') <=
+          new Date(Date.now() + upcomingDays * 86_400_000).toISOString().slice(0, 10),
+    )
+    .filter((item) => !['paid', 'skipped'].includes(String(item.status)));
   const data = q.data as Record<string, unknown> | undefined;
   const currency = String(data?.reportingCurrency ?? 'THB');
   const fmt = (v: unknown) =>
@@ -42,8 +59,23 @@ export function HomeScreen() {
   const upcoming = data?.upcoming7Days as
     { count?: number; totalMinor?: string; unknownCount?: number } | undefined;
   return (
-    <Page title={t('home')} right={<Link href="/settings/preferences">⚙</Link>}>
-      <OfflineBanner offline={!online} pending={0} />
+    <Page
+      title={t('home')}
+      right={
+        <Button
+          title="⚙"
+          accessibilityLabel={t('settings')}
+          variant="secondary"
+          onPress={() => router.push('/settings/preferences')}
+        />
+      }
+    >
+      {q.isError ? (
+        <Card>
+          <AppText>{t('loadError')}</AppText>
+          <Button title={t('retry')} onPress={() => void q.refetch()} />
+        </Card>
+      ) : null}
       {q.isLoading ? (
         <>
           <Skeleton />
@@ -51,16 +83,16 @@ export function HomeScreen() {
         </>
       ) : null}
       <View style={{ backgroundColor: colors.heroSurface, borderRadius: 24, padding: 24, gap: 8 }}>
-        <Text style={{ color: colors.heroText }}>{t('monthly')}</Text>
-        <Text
+        <AppText style={{ color: colors.heroText }}>{t('monthly')}</AppText>
+        <AppText
           accessibilityLabel={`${t('monthly')} ${fmt(data?.normalizedMonthlyMinor)}`}
           style={{ color: colors.heroText, fontSize: 36, lineHeight: 44, fontWeight: '800' }}
         >
           {fmt(data?.normalizedMonthlyMinor)}
-        </Text>
-        <Text style={{ color: '#FFFFFF' }}>
+        </AppText>
+        <AppText style={{ color: '#FFFFFF' }}>
           {t('annualized')}: {fmt(data?.annualizedMinor)}
-        </Text>
+        </AppText>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <Stat
@@ -74,31 +106,65 @@ export function HomeScreen() {
           onPress={() => router.push('/(tabs)/recurring')}
         />
       </View>
-      {Number(data?.overdueCount ?? 0) > 0 ? (
+      {typeof data?.overdueCount === 'number' && data.overdueCount > 0 ? (
         <Card>
           <Badge label={`${t('overdue')}: ${data?.overdueCount}`} tone="warning" />
-          <Text>{fmt(data?.olderOverdueMinor)}</Text>
+          <AppText>{fmt(data?.olderOverdueMinor)}</AppText>
         </Card>
       ) : null}
       <Card>
         <View
           style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
         >
-          <Label>{t('upcoming')} · 7 days</Label>
-          <Badge label={`${upcoming?.count ?? 0} items`} />
+          <Label>{t('upcoming')}</Label>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[7, 30].map((days) => (
+              <Button
+                key={days}
+                title={t(days === 7 ? '7d' : '30d')}
+                variant={upcomingDays === days ? 'primary' : 'secondary'}
+                onPress={() => setUpcomingDays(days as 7 | 30)}
+              />
+            ))}
+          </View>
         </View>
-        <Text style={{ fontSize: 24, fontWeight: '700' }}>{fmt(upcoming?.totalMinor)}</Text>
-        {Number(upcoming?.unknownCount ?? 0) > 0 ? (
-          <Text>
+        {upcomingQuery.isLoading ? (
+          <Skeleton />
+        ) : upcomingQuery.isError ? (
+          <View>
+            <AppText>{t('loadError')}</AppText>
+            <Button title={t('retry')} onPress={() => void upcomingQuery.refetch()} />
+          </View>
+        ) : (
+          <Badge label={`${upcomingItems.length} ${t('items')}`} />
+        )}
+        {upcomingItems.map((item) => (
+          <Button
+            key={String(item.id)}
+            variant="secondary"
+            title={`${String(item.dueDate)} · ${String(item.definitionName ?? t('recurring'))} · ${item.expectedAmountMinor == null ? t('unknown') : formatMinorMoney(String(item.expectedAmountMinor), String(item.currency ?? currency), language === 'th' ? 'th-TH' : 'en-US')}`}
+            onPress={() =>
+              router.push({
+                pathname: '/recurring/[id]',
+                params: { id: String(item.definitionId) },
+              })
+            }
+          />
+        ))}
+        {!upcomingQuery.isLoading && !upcomingQuery.isError && upcomingItems.length === 0 ? (
+          <AppText>{t('noUpcoming')}</AppText>
+        ) : null}
+        {typeof upcoming?.unknownCount === 'number' && upcoming.unknownCount > 0 ? (
+          <AppText>
             {upcoming?.unknownCount} {t('unknownCount')}
-          </Text>
+          </AppText>
         ) : null}
       </Card>
       <Card>
-        <Label>Active items</Label>
-        <Text style={{ fontSize: 24, fontWeight: '700' }}>
+        <Label>{t('Active items')}</Label>
+        <AppText style={{ fontSize: 24, fontWeight: '700' }}>
           {String(data?.activeDefinitionCount ?? '—')}
-        </Text>
+        </AppText>
       </Card>
       <Button title={t('quickAdd')} onPress={() => router.push('/recurring/new')} />
       <Button
@@ -120,6 +186,7 @@ export function RecurringScreen() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [methodFilter, setMethodFilter] = useState('');
   const [listView, setListView] = useState(false);
+  const [sortBy, setSortBy] = useState<'due' | 'name' | 'amount'>('due');
   const data = q.data as
     { items?: Record<string, unknown>[]; reportingCurrency?: string } | undefined;
   return (
@@ -158,6 +225,23 @@ export function RecurringScreen() {
           style={{ ...filterStyle(colors), flex: 1, minWidth: 140 }}
         />
       </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <Label>{t('Sort by')}</Label>
+        {(
+          [
+            ['due', 'Next due'],
+            ['name', 'Name'],
+            ['amount', 'Normalized amount'],
+          ] as const
+        ).map(([value, title]) => (
+          <Button
+            key={value}
+            title={t(title)}
+            variant={sortBy === value ? 'primary' : 'secondary'}
+            onPress={() => setSortBy(value)}
+          />
+        ))}
+      </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {['all', 'active', 'paused', 'cancelled'].map((value) => (
           <Button
@@ -188,12 +272,20 @@ export function RecurringScreen() {
           onPress={() => setListView(true)}
         />
       </View>
-      {width >= 768 ? (
+      {q.isError ? (
         <Card>
-          <Text accessibilityRole="header" style={{ fontWeight: '700' }}>
-            Name · Type · Amount · Cadence · Next due · Status · Category · Method
-          </Text>
+          <AppText>{t('loadError')}</AppText>
+          <Button title={t('retry')} onPress={() => void q.refetch()} />
         </Card>
+      ) : null}
+      {width >= 768 ? (
+        <View style={{ flexDirection: 'row', gap: 4, padding: 10 }}>
+          {['Name', 'Type', 'Amount', 'Cadence', 'Next due', 'Status', 'Action'].map((column) => (
+            <AppText key={column} accessibilityRole="header" style={{ flex: 1, fontWeight: '700' }}>
+              {t(column)}
+            </AppText>
+          ))}
+        </View>
       ) : null}
       {(data?.items ?? [])
         .filter(
@@ -210,13 +302,60 @@ export function RecurringScreen() {
               .toLocaleLowerCase()
               .includes(methodFilter.toLocaleLowerCase()),
         )
+        .sort((a, b) =>
+          sortBy === 'name'
+            ? String(a.name ?? '').localeCompare(String(b.name ?? ''))
+            : sortBy === 'amount'
+              ? BigInt(String(a.normalizedMonthlyMinor ?? '-1')) <
+                BigInt(String(b.normalizedMonthlyMinor ?? '-1'))
+                ? -1
+                : BigInt(String(a.normalizedMonthlyMinor ?? '-1')) >
+                    BigInt(String(b.normalizedMonthlyMinor ?? '-1'))
+                  ? 1
+                  : 0
+              : String(a.nextDueDate ?? a.firstDueDate ?? '').localeCompare(
+                  String(b.nextDueDate ?? b.firstDueDate ?? ''),
+                ),
+        )
         .map((item) => (
           <Link
             key={String(item.id)}
             href={{ pathname: '/recurring/[id]', params: { id: String(item.id) } }}
             asChild
           >
-            <Card>
+            <Card
+              accessibilityRole="button"
+              accessibilityLabel={`${t('Name')}: ${String(item.name ?? '')}; ${t('Type')}: ${String(item.type ?? '')}; ${t('Amount')}: ${item.expectedAmountMinor == null ? t('unknown') : formatMinorMoney(String(item.expectedAmountMinor), String(item.currency ?? 'THB'))}; ${t('Next due')}: ${String(item.nextDueDate ?? item.firstDueDate ?? '—')}; ${t('Status')}: ${t(String(item.status ?? ''))}`}
+              onPress={() =>
+                router.push({ pathname: '/recurring/[id]', params: { id: String(item.id) } })
+              }
+            >
+              {width >= 768 ? (
+                <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+                  {[
+                    String(item.name ?? '—'),
+                    String(item.type ?? '—'),
+                    item.expectedAmountMinor == null
+                      ? t('unknown')
+                      : formatMinorMoney(
+                          String(item.expectedAmountMinor),
+                          String(item.currency ?? 'THB'),
+                        ),
+                    String(item.cadenceUnit ?? '—'),
+                    String(item.nextDueDate ?? item.firstDueDate ?? '—'),
+                    String(item.status ?? '—'),
+                    t('Open'),
+                  ].map((cell, index) => (
+                    <AppText
+                      key={index}
+                      accessibilityLabel={`${['Name', 'Type', 'Amount', 'Cadence', 'Next due', 'Status', 'Action'][index]}: ${cell}`}
+                      style={{ flex: 1, minHeight: 44, textAlignVertical: 'center' }}
+                    >
+                      {cell}
+                    </AppText>
+                  ))}
+                </View>
+              ) : null}
               <View
                 style={{
                   flexDirection: listView || width >= 768 ? 'column' : 'row',
@@ -227,34 +366,34 @@ export function RecurringScreen() {
                 <ServiceInitialAvatar name={String(item.name ?? '?')} />
                 <View style={{ flex: 1 }}>
                   <Label>{String(item.name ?? '')}</Label>
-                  <Text style={{ color: colors.muted }}>
+                  <AppText style={{ color: colors.muted }}>
                     {String(item.type ?? '')} · {String(item.cadenceUnit ?? '')}
-                  </Text>
+                  </AppText>
                 </View>
-                <Text style={{ fontWeight: '700' }}>
+                <AppText style={{ fontWeight: '700' }}>
                   {item.expectedAmountMinor
                     ? formatMinorMoney(
                         String(item.expectedAmountMinor),
                         String(item.currency ?? data?.reportingCurrency ?? 'THB'),
                       )
                     : t('unknown')}
-                </Text>
+                </AppText>
                 {width >= 768 || listView ? (
-                  <Text style={{ color: colors.muted }}>
+                  <AppText style={{ color: colors.muted }}>
                     {String(item.cadenceUnit ?? '')} ·{' '}
                     {String(item.nextDueDate ?? item.firstDueDate ?? '—')} ·{' '}
                     {String(item.categoryName ?? '—')} · {String(item.paymentMethodName ?? '—')}
-                  </Text>
+                  </AppText>
                 ) : null}
               </View>
-              <Text>
+              <AppText>
                 {t('dueDate')}: {String(item.nextDueDate ?? item.firstDueDate ?? '—')}
-              </Text>
+              </AppText>
               <Badge label={String(item.status ?? t('scheduled'))} />
             </Card>
           </Link>
         ))}
-      {!q.isLoading && !data?.items?.length ? (
+      {!q.isLoading && !q.isError && !data?.items?.length ? (
         <EmptyState title={t('empty')} action={() => router.push('/recurring/new')} />
       ) : null}
     </Page>
@@ -271,9 +410,16 @@ function filterStyle(colors: ReturnType<typeof useTheme>['colors']) {
     backgroundColor: colors.surface,
   } as const;
 }
+function categoryShare(items: Record<string, unknown>[], amount: unknown, unknownLabel: string) {
+  const amounts = items.map((item) => item.amountMinor);
+  if (amount == null || amounts.some((value) => value == null)) return unknownLabel;
+  const total = amounts.reduce<bigint>((sum, value) => sum + BigInt(String(value)), 0n);
+  if (total === 0n) return '—';
+  const numerator = (BigInt(String(amount)) * 10000n) / total;
+  return `${numerator / 100n}.${String(numerator % 100n).padStart(2, '0')}%`;
+}
 export function CalendarScreen() {
   const { t, language } = useI18n();
-  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const [month, setMonth] = useState(() => new Date());
   const [selected, setSelected] = useState(() => new Date().toISOString().slice(0, 10));
@@ -289,7 +435,18 @@ export function CalendarScreen() {
     ...Array.from({ length: firstWeekday }, () => null),
     ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
   ];
+  const dateFor = (day: number) =>
+    `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   const agenda = items.filter((item) => String(item.dueDate).slice(0, 10) === selected);
+  const countFor = (date: string) =>
+    items.filter((item) => String(item.dueDate).slice(0, 10) === date);
+  const statusCountFor = (date: string) =>
+    countFor(date)
+      .map((item) => String(item.status ?? 'scheduled'))
+      .reduce<Record<string, number>>((counts, status) => {
+        counts[status] = (counts[status] ?? 0) + 1;
+        return counts;
+      }, {});
   const monthLabel = new Intl.DateTimeFormat(language === 'th' ? 'th-TH' : 'en-US', {
     month: 'long',
     year: 'numeric',
@@ -297,6 +454,12 @@ export function CalendarScreen() {
   return (
     <Page title={t('calendar')}>
       <View style={{ flexDirection: width >= 768 ? 'row' : 'column', gap: 16 }}>
+        {q.isError ? (
+          <Card>
+            <AppText>{t('loadError')}</AppText>
+            <Button title={t('retry')} onPress={() => void q.refetch()} />
+          </Card>
+        ) : null}
         <Card style={{ flex: 1 }}>
           <View
             style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
@@ -326,13 +489,13 @@ export function CalendarScreen() {
           />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => (
-              <Text
+              <AppText
                 key={`${day}-${index}`}
                 accessibilityRole="header"
                 style={{ width: '14.28%', textAlign: 'center', paddingVertical: 8 }}
               >
                 {day}
-              </Text>
+              </AppText>
             ))}
             {dayCells.map((day, index) =>
               day === null ? (
@@ -340,19 +503,14 @@ export function CalendarScreen() {
               ) : (
                 <Button
                   key={day}
-                  title={String(day)}
-                  accessibilityLabel={`${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`}
-                  variant={
-                    selected ===
-                    `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-                      ? 'primary'
-                      : 'secondary'
-                  }
-                  onPress={() =>
-                    setSelected(
-                      `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-                    )
-                  }
+                  title={`${day}${countFor(dateFor(day)).length ? ` · ${countFor(dateFor(day)).length}` : ''}`}
+                  accessibilityLabel={`${dateFor(day)}, ${countFor(dateFor(day)).length} items, ${Object.entries(
+                    statusCountFor(dateFor(day)),
+                  )
+                    .map(([status, count]) => `${status} ${count}`)
+                    .join(', ')}`}
+                  variant={selected === dateFor(day) ? 'primary' : 'secondary'}
+                  onPress={() => setSelected(dateFor(day))}
                 />
               ),
             )}
@@ -366,73 +524,169 @@ export function CalendarScreen() {
         </Card>
         <Card style={{ flex: 1 }}>
           <Label>Agenda · {selected}</Label>
-          {agenda.length ? (
+          {!q.isError && agenda.length ? (
             agenda.map((item) => (
-              <Text key={String(item.id)} style={{ color: colors.text, paddingVertical: 10 }}>
-                {String(item.definitionName ?? 'Recurring')} ·{' '}
-                {String(item.status ?? t('scheduled'))} ·{' '}
-                {String(item.expectedAmountMinor ?? t('unknown'))}
-              </Text>
+              <Button
+                key={String(item.id)}
+                variant="secondary"
+                accessibilityLabel={`${String(item.definitionName ?? t('recurring'))}, ${String(item.status ?? t('scheduled'))}`}
+                title={`${String(item.definitionName ?? t('recurring'))} · ${t(String(item.status ?? 'scheduled'))} · ${item.expectedAmountMinor == null ? t('unknown') : formatMinorMoney(String(item.expectedAmountMinor), String(item.currency ?? 'THB'), language === 'th' ? 'th-TH' : 'en-US')}`}
+                onPress={() =>
+                  router.push({
+                    pathname: '/recurring/[id]',
+                    params: { id: String(item.definitionId) },
+                  })
+                }
+              />
             ))
-          ) : (
+          ) : !q.isError ? (
             <EmptyState title={t('empty')} />
-          )}
-          <Text accessibilityLabel="Calendar agenda list alternative">
-            All dates and statuses are also listed here.
-          </Text>
+          ) : null}
+          <AppText accessibilityLabel={t('Calendar agenda list alternative')}>
+            {t('All dates and statuses are also listed here.')}
+          </AppText>
         </Card>
       </View>
     </Page>
   );
 }
 export function InsightsScreen() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const { colors } = useTheme();
+  const [showCategoryTable, setShowCategoryTable] = useState(false);
+  const [showMonthlyTable, setShowMonthlyTable] = useState(false);
   const month = new Date().toISOString().slice(0, 7);
   const q = useInsights(`${month}`, month);
   const data = q.data as Record<string, unknown> | undefined;
+  const currency = String(data?.reportingCurrency ?? 'THB');
+  const money = (value: unknown) =>
+    value == null
+      ? t('unknown')
+      : formatMinorMoney(String(value), currency, language === 'th' ? 'th-TH' : 'en-US');
+  const categories = (data?.categoryDistribution as Record<string, unknown>[] | undefined) ?? [];
+  const months = (data?.monthlyActualVsProjected as Record<string, unknown>[] | undefined) ?? [];
+  const paymentMethods = (data?.paymentMethodTotals as Record<string, unknown>[] | undefined) ?? [];
   return (
     <Page title={t('insights')}>
+      {q.isError ? (
+        <Card>
+          <AppText>{t('loadError')}</AppText>
+          <Button title={t('retry')} onPress={() => void q.refetch()} />
+        </Card>
+      ) : null}
       <Card>
-        <Label>Category distribution · {String(data?.reportingCurrency ?? 'THB')}</Label>
-        {((data?.categoryDistribution as Record<string, unknown>[] | undefined) ?? []).map(
-          (x, i) => (
-            <View key={i} style={{ paddingVertical: 8 }}>
-              <Text>
-                {String(x.category ?? 'Other')} · {String(x.amountMinor ?? '0')}
-              </Text>
+        <Label>
+          {t('Category distribution')} · {currency}
+        </Label>
+        {categories.map((x, i) => (
+          <View key={i} style={{ paddingVertical: 8 }}>
+            <AppText style={{ color: colors.text }}>
+              {String(x.category ?? t('unknown'))} · {money(x.amountMinor)}
+            </AppText>
+          </View>
+        ))}
+        <Button
+          title={showCategoryTable ? t('hideTable') : t('viewTable')}
+          variant="secondary"
+          onPress={() => setShowCategoryTable(!showCategoryTable)}
+        />
+        {showCategoryTable ? (
+          <View accessibilityRole="table">
+            <View accessibilityRole="row">
+              {['Category', 'Amount', 'Share'].map((x) => (
+                <AppText key={x} accessibilityRole="columnheader" style={{ flex: 1 }}>
+                  {t(x)}
+                </AppText>
+              ))}
             </View>
-          ),
-        )}
-        <Button title={t('viewTable')} variant="secondary" onPress={() => undefined} />
+            {categories.map((x, i) => (
+              <View key={i} accessibilityRole="row">
+                <AppText accessibilityRole="cell" style={{ flex: 1 }}>
+                  {String(x.category ?? t('unknown'))}
+                </AppText>
+                <AppText accessibilityRole="cell" style={{ flex: 1 }}>
+                  {money(x.amountMinor)}
+                </AppText>
+                <AppText accessibilityRole="cell" style={{ flex: 1 }}>
+                  {categoryShare(categories, x.amountMinor, t('unknown'))}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </Card>
       <Card>
-        <Label>Actual vs Projected by month</Label>
-        {((data?.monthlyActualVsProjected as Record<string, unknown>[] | undefined) ?? []).map(
-          (x) => (
-            <Text key={String(x.month)}>
-              {String(x.month)} · actual {String(x.actualMinor)} · projected{' '}
-              {String(x.projectedMinor)}
-            </Text>
-          ),
-        )}
-        <Button title={t('viewTable')} variant="secondary" onPress={() => undefined} />
+        <Label>{t('Actual vs Projected by month')}</Label>
+        {months.map((x) => (
+          <AppText key={String(x.month)}>
+            {String(x.month)} · {t('actual')}: {money(x.actualMinor)} · {t('projected')}:{' '}
+            {money(x.projectedMinor)}
+          </AppText>
+        ))}
+        <Button
+          title={showMonthlyTable ? t('hideTable') : t('viewTable')}
+          variant="secondary"
+          onPress={() => setShowMonthlyTable(!showMonthlyTable)}
+        />
+        {showMonthlyTable ? (
+          <View accessibilityRole="table">
+            <View accessibilityRole="row">
+              {['Month', 'Actual', 'Projected'].map((x) => (
+                <AppText key={x} accessibilityRole="columnheader" style={{ flex: 1 }}>
+                  {t(x)}
+                </AppText>
+              ))}
+            </View>
+            {months.map((x) => (
+              <View key={String(x.month)} accessibilityRole="row">
+                <AppText accessibilityRole="cell" style={{ flex: 1 }}>
+                  {String(x.month)}
+                </AppText>
+                <AppText accessibilityRole="cell" style={{ flex: 1 }}>
+                  {money(x.actualMinor)}
+                </AppText>
+                <AppText accessibilityRole="cell" style={{ flex: 1 }}>
+                  {money(x.projectedMinor)}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </Card>
       <Card>
-        <Label>Top expenses · projected</Label>
+        <Label>{t('Top expenses · projected')}</Label>
         {((data?.topExpensesByProjected as Record<string, unknown>[] | undefined) ?? []).map(
           (x) => (
-            <Text key={String(x.definitionId)}>
-              {String(x.name)} · {String(x.amountMinor)}
-            </Text>
+            <AppText key={String(x.definitionId)}>
+              {String(x.name)} · {money(x.amountMinor)}
+            </AppText>
           ),
         )}
       </Card>
       <Card>
-        <Text>{t('noFx')}</Text>
-        <Text>
-          {String(data?.missingFxItems ?? 0)} missing FX · {String(data?.excludedUnknownItems ?? 0)}{' '}
+        <Label>{t('Payment method totals')}</Label>
+        {paymentMethods.map((x, i) => (
+          <AppText key={i}>
+            {String(x.paymentMethodName ?? x.methodName ?? t('unknown'))} · {money(x.amountMinor)}
+          </AppText>
+        ))}
+      </Card>
+      <Card>
+        <AppText>{t('noFx')}</AppText>
+        <AppText>
+          {data?.missingFxItems == null ? t('unknown') : String(data.missingFxItems)}{' '}
+          {t('missingFx')} ·{' '}
+          {data?.excludedUnknownItems == null ? t('unknown') : String(data.excludedUnknownItems)}{' '}
           {t('unknownCount')}
-        </Text>
+        </AppText>
+        <AppText>
+          {t('fxAsOf')}:{' '}
+          {String((data?.fxMetadata as Record<string, unknown> | undefined)?.asOf ?? t('unknown'))}{' '}
+          ·{' '}
+          {String(
+            (data?.fxMetadata as Record<string, unknown> | undefined)?.source ?? t('unknown'),
+          )}
+        </AppText>
       </Card>
     </Page>
   );

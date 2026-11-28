@@ -23,13 +23,36 @@ export async function cacheWrite(
     [workspaceId, type, id, version ?? null, JSON.stringify(payload), new Date().toISOString()],
   );
 }
-export async function cacheRead<T>(type: string, workspaceId: string): Promise<T[]> {
+export async function cacheRead<T>(
+  type: string,
+  workspaceId: string,
+  entityId?: string,
+): Promise<T[]> {
   const db = await getLocalDb();
-  const rows = await db.getAllAsync<{ payload: string }>(
-    'SELECT payload FROM cached_entities WHERE entity_type=? AND workspace_id=? ORDER BY updated_at DESC',
-    [type, workspaceId],
-  );
+  const rows = entityId
+    ? await db.getAllAsync<{ payload: string }>(
+        'SELECT payload FROM cached_entities WHERE entity_type=? AND workspace_id=? AND entity_id=? ORDER BY updated_at DESC',
+        [type, workspaceId, entityId],
+      )
+    : await db.getAllAsync<{ payload: string }>(
+        'SELECT payload FROM cached_entities WHERE entity_type=? AND workspace_id=? ORDER BY updated_at DESC',
+        [type, workspaceId],
+      );
   return rows.map((r) => JSON.parse(r.payload) as T);
+}
+export async function getLocalPreference(key: string): Promise<string | null> {
+  const db = await getLocalDb();
+  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM sync_meta WHERE key=?', [
+    `preference:${key}`,
+  ]);
+  return row?.value ?? null;
+}
+export async function setLocalPreference(key: string, value: string): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(
+    'INSERT INTO sync_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+    [`preference:${key}`, value],
+  );
 }
 export async function wipeLocalData() {
   const db = await getLocalDb();

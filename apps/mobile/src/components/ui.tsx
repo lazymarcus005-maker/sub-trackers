@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  type TextProps,
   TextInput,
   View,
   useWindowDimensions,
@@ -17,6 +18,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/theme';
 import { useI18n } from '../i18n/i18n';
+export function AppText({ children, ...props }: TextProps) {
+  const { t } = useI18n();
+  return <Text {...props}>{typeof children === 'string' ? t(children) : children}</Text>;
+}
 export function Page({
   title,
   children,
@@ -27,6 +32,7 @@ export function Page({
   right?: ReactNode;
 }) {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const { width } = useWindowDimensions();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
@@ -42,7 +48,7 @@ export function Page({
       >
         <View style={styles.header}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-            {title}
+            {t(title)}
           </Text>
           {right}
         </View>
@@ -51,10 +57,37 @@ export function Page({
     </SafeAreaView>
   );
 }
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+export function Card({
+  children,
+  style,
+  accessibilityLabel,
+  accessibilityRole,
+  onPress,
+}: {
+  children: ReactNode;
+  style?: ViewStyle;
+  accessibilityLabel?: string;
+  accessibilityRole?: 'button' | 'summary' | 'none';
+  onPress?: () => void;
+}) {
   const { colors } = useTheme();
-  return (
+  return onPress ? (
+    <Pressable
+      accessibilityRole={accessibilityRole ?? 'button'}
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={[
+        styles.card,
+        { backgroundColor: colors.surface, borderColor: colors.border, minHeight: 44 },
+        style,
+      ]}
+    >
+      {children}
+    </Pressable>
+  ) : (
     <View
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole={accessibilityRole}
       style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, style]}
     >
       {children}
@@ -63,7 +96,12 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
 }
 export function Label({ children, style }: { children: ReactNode; style?: object }) {
   const { colors } = useTheme();
-  return <Text style={[styles.label, { color: colors.text }, style]}>{children}</Text>;
+  const { t } = useI18n();
+  return (
+    <Text style={[styles.label, { color: colors.text }, style]}>
+      {typeof children === 'string' ? t(children) : children}
+    </Text>
+  );
 }
 export function Button({
   title,
@@ -79,13 +117,23 @@ export function Button({
   disabled?: boolean;
 }) {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const bg =
-    variant === 'primary' ? colors.accent : variant === 'danger' ? colors.danger : colors.surface;
-  const fg = variant === 'secondary' ? colors.text : '#FFFFFF';
+    variant === 'primary'
+      ? colors.accent
+      : variant === 'danger'
+        ? colors.buttonDangerFill
+        : colors.surface;
+  const fg =
+    variant === 'secondary'
+      ? colors.text
+      : variant === 'danger'
+        ? colors.buttonDangerText
+        : colors.buttonPrimaryText;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityLabel={accessibilityLabel ? t(accessibilityLabel) : t(title)}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -98,7 +146,7 @@ export function Button({
       ]}
     >
       <Text style={{ color: fg, fontSize: 16, fontWeight: '700', textAlign: 'center' }}>
-        {title}
+        {t(title)}
       </Text>
     </Pressable>
   );
@@ -109,11 +157,12 @@ export function Field({
   ...props
 }: TextInputProps & { label: string; error?: string }) {
   const { colors } = useTheme();
+  const { t } = useI18n();
   return (
     <View style={{ gap: 6 }}>
-      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <Text style={[styles.label, { color: colors.text }]}>{t(label)}</Text>
       <TextInput
-        accessibilityLabel={label}
+        accessibilityLabel={t(label)}
         placeholderTextColor={colors.muted}
         {...props}
         style={[
@@ -142,6 +191,7 @@ export function Badge({
   tone?: 'neutral' | 'success' | 'warning' | 'danger';
 }) {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const fg =
     tone === 'success'
       ? colors.success
@@ -154,7 +204,7 @@ export function Badge({
     <View style={[styles.badge, { borderColor: fg }]}>
       <Text style={{ color: fg, fontWeight: '700' }}>
         {tone === 'success' ? '✓' : tone === 'warning' ? '!' : tone === 'danger' ? '×' : '•'}{' '}
-        {label}
+        {t(label)}
       </Text>
     </View>
   );
@@ -169,21 +219,34 @@ export function EmptyState({ title, action }: { title: string; action?: () => vo
     </Card>
   );
 }
-export function OfflineBanner({ offline, pending }: { offline: boolean; pending: number }) {
+export function OfflineBanner({
+  offline,
+  pending,
+  onRetry,
+}: {
+  offline: boolean;
+  pending: number;
+  onRetry?: () => void;
+}) {
   const { colors } = useTheme();
   const { t } = useI18n();
-  const [counts, setCounts] = useState({ pending, conflict: 0 });
+  const [counts, setCounts] = useState({ pending, error: 0, conflict: 0 });
   useEffect(() => {
     let active = true;
     const read = async () => {
       try {
         const db = await getLocalDb();
-        const row = await db.getFirstAsync<{ pending: number | null; conflict: number | null }>(
-          "SELECT SUM(CASE WHEN status IN ('pending','error') THEN 1 ELSE 0 END) AS pending,SUM(CASE WHEN status='conflict' THEN 1 ELSE 0 END) AS conflict FROM mutation_outbox",
+        const row = await db.getFirstAsync<{
+          pending: number | null;
+          error: number | null;
+          conflict: number | null;
+        }>(
+          "SELECT SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending,SUM(CASE WHEN status='error' THEN 1 ELSE 0 END) AS error,SUM(CASE WHEN status='conflict' THEN 1 ELSE 0 END) AS conflict FROM mutation_outbox",
         );
         if (active)
           setCounts({
             pending: Number(row?.pending ?? pending),
+            error: Number(row?.error ?? 0),
             conflict: Number(row?.conflict ?? 0),
           });
       } catch {
@@ -197,23 +260,31 @@ export function OfflineBanner({ offline, pending }: { offline: boolean; pending:
       clearInterval(timer);
     };
   }, [pending]);
-  if (!offline && !counts.pending && !counts.conflict) return null;
+  if (!offline && !counts.pending && !counts.error && !counts.conflict) return null;
+  const state = [
+    offline ? t('offline') : '',
+    counts.pending ? `${counts.pending} ${t('pending')}` : '',
+    counts.error ? `${counts.error} ${t('syncErrors')}` : '',
+    counts.conflict ? `${counts.conflict} ${t('conflictCount')}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <View
       accessibilityRole="alert"
       style={{
         padding: 12,
         borderRadius: 12,
-        backgroundColor: counts.conflict || offline ? colors.warningSurface : colors.successSurface,
+        backgroundColor:
+          counts.error || counts.conflict || offline
+            ? colors.warningSurface
+            : colors.successSurface,
       }}
     >
-      <Text style={{ color: colors.text }}>
-        {counts.conflict
-          ? t('conflict')
-          : offline
-            ? t('offline')
-            : `${counts.pending} ${t('pending')}`}
-      </Text>
+      <Text style={{ color: colors.text }}>{state}</Text>
+      {onRetry && !offline && (counts.pending > 0 || counts.error > 0) ? (
+        <Button title={t('retry')} variant="secondary" onPress={onRetry} />
+      ) : null}
     </View>
   );
 }

@@ -124,21 +124,22 @@ tasks:
     phase: 7
     priority: P0
     agent: ux-ui
-    status: in_progress
+    status: completed
     requirements: [FR-02, FR-06, FR-07, FR-08, FR-14, FR-16, NFR-04]
     depends_on: [SUB-006]
     acceptance_criteria:
       - Reviews every implemented P0 screen for native HIG/Material compliance, tablet layout, dark/light contrast, font scaling, empty/loading/offline/error states, and screen-reader labels
       - Records findings and confirms Gate G5 pass (or returns blocking UI fixes)
     verification: [gate-g5]
-    evidence: []
+    evidence:
+      - "docs/testing/ux-review.md: GATE G5 FAIL (0 Critical, 9 High H-01..H-09, 6 Medium M-01..M-06) -> remediation tracked in SUB-009"
 
   - id: SUB-008
     title: Execute full QA test plan, 22 critical scenarios, security/tenant audit, and release verification report
     phase: 7
     priority: P0
     agent: qa-engineer
-    status: in_progress
+    status: completed
     requirements: [FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-06, NFR-07]
     depends_on: [SUB-007]
     acceptance_criteria:
@@ -146,4 +147,22 @@ tasks:
       - Verifies all 22 critical scenarios from Master Prompt Section 11 against real PostgreSQL and mobile test harness
       - Verifies Gates G3, G4, G5, and documents environment-blocked native binary checks cleanly under G6
     verification: [gate-g3, gate-g4, gate-g6]
+    evidence:
+      - docs/testing/test-plan.md
+      - docs/testing/test-cases.md
+      - docs/testing/verification-report.md
+
+  - id: SUB-009
+    title: Remediate all Gate G5 High findings (H-01..H-09), Medium UX polish, and API test DB port default
+    phase: 7
+    priority: P0
+    agent: software-engineer
+    status: in_progress
+    requirements: [FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, NFR-04]
+    depends_on: [SUB-007, SUB-008]
+    acceptance_criteria:
+      - Resolves all 9 High findings (H-01..H-09) and M-01, M-03, M-04, M-06 from docs/testing/ux-review.md
+      - Defaults API test DATABASE_URL to Compose port 55432 and keeps cross-workspace single-resource 404 test green
+      - Passes lint, format:check, typecheck, domain/api/mobile tests, openapi:check, build, and Expo iOS/Android export
+    verification: [lint, typecheck, unit-tests, integration-tests, mobile-bundle-export, gate-g5]
     evidence: []

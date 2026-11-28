@@ -52,16 +52,40 @@ export function useRecurring() {
   });
 }
 export function useOccurrences(from: string, to: string) {
+  const client = useQueryClient();
+  useEffect(() => {
+    void cacheRead<ApiRecord>('occurrences', 'current', `${from}:${to}`)
+      .then((rows) => {
+        if (rows[0]) client.setQueryData(['occurrences', from, to], rows[0]);
+      })
+      .catch(() => undefined);
+  }, [client, from, to]);
   return useQuery({
     queryKey: ['occurrences', from, to],
-    queryFn: () => api<ApiRecord>(`/api/v1/occurrences?from=${from}&to=${to}`),
+    queryFn: async () => {
+      const data = await api<ApiRecord>(`/api/v1/occurrences?from=${from}&to=${to}`);
+      await cacheWrite('occurrences', `${from}:${to}`, 'current', data);
+      return data;
+    },
     staleTime: 30_000,
   });
 }
 export function useInsights(from: string, to: string) {
+  const client = useQueryClient();
+  useEffect(() => {
+    void cacheRead<ApiRecord>('insights', 'current', `${from}:${to}`)
+      .then((rows) => {
+        if (rows[0]) client.setQueryData(['insights', from, to], rows[0]);
+      })
+      .catch(() => undefined);
+  }, [client, from, to]);
   return useQuery({
     queryKey: ['insights', from, to],
-    queryFn: () => api<ApiRecord>(`/api/v1/insights?from=${from}&to=${to}`),
+    queryFn: async () => {
+      const data = await api<ApiRecord>(`/api/v1/insights?from=${from}&to=${to}`);
+      await cacheWrite('insights', `${from}:${to}`, 'current', data);
+      return data;
+    },
     staleTime: 30_000,
   });
 }

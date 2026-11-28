@@ -7,7 +7,7 @@ import { withWorkspaceTransaction } from '../db.js';
 process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET ??= 'test-only-signing-secret-with-more-than-32-characters';
 process.env.DATABASE_URL ??=
-  'postgres://subtrackers_app:subtrackers_runtime_local_only@127.0.0.1:5432/subtrackers';
+  'postgres://subtrackers_app:subtrackers_runtime_local_only@127.0.0.1:55432/subtrackers';
 
 const app = await buildApp();
 const createdUserIds: string[] = [];
