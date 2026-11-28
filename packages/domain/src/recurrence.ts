@@ -1,5 +1,5 @@
 import { Temporal } from '@js-temporal/polyfill';
-import type { Clock } from './clock';
+import type { Clock } from './clock.js';
 
 export type CadenceUnit = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly' | 'custom';
 export type IntervalUnit = 'day' | 'week' | 'month' | 'year';

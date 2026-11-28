@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { civilDateSchema, currencyCodeSchema, minorUnitsSchema, uuidSchema } from './common';
+import { civilDateSchema, currencyCodeSchema, minorUnitsSchema, uuidSchema } from './common.js';
 const idempotencyKeySchema = z.uuid();
 export const recordPaymentSchema = z
   .object({

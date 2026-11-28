@@ -11,14 +11,15 @@
   ],
   "scripts": {
     "lint": "eslint .",
-    "format:check": "prettier --check package.json tsconfig.base.json eslint.config.mjs .prettierrc docker-compose.yml .github/workflows/ci.yml vitest.config.mts \"packages/domain/**/*.{ts,json,mjs}\" \"scripts/*.mjs\"",
+    "format:check": "prettier --check package.json tsconfig.base.json eslint.config.mjs .prettierrc docker-compose.yml .github/workflows/ci.yml vitest.config.mts \"packages/domain/**/*.{ts,json,mjs}\" \"apps/api/**/*.{ts,json,mjs}\" \"scripts/*.mjs\"",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test:domain",
     "test:domain": "vitest run --project domain --coverage",
-    "test:api": "node scripts/phase-check.mjs api test",
+    "test:api": "npm run test --workspace=@subtrackers/api",
     "test:mobile": "node scripts/phase-check.mjs mobile test",
     "build": "npm run build --workspaces --if-present",
-    "openapi:check": "node scripts/openapi-check.mjs"
+    "openapi:check": "npm run openapi:check --workspace=@subtrackers/api",
+    "db:migrate": "npm run db:migrate --workspace=@subtrackers/api"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

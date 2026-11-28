@@ -20,6 +20,14 @@ export default defineConfig({
           },
         },
       },
+      {
+        test: {
+          name: 'api',
+          include: ['apps/api/src/__tests__/**/*.test.ts'],
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
+        },
+      },
     ],
   },
 });

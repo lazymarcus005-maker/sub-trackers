@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { currencyCodes } from '../currency';
+import { currencyCodes } from '../currency.js';
 
 export const uuidSchema = z.uuid();
 export const civilDateSchema = z.iso.date();

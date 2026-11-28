@@ -10,7 +10,7 @@ import {
   cancelDefinition,
   applyFuturePriceChange,
   type RecurrenceDefinition,
-} from '../index';
+} from '../index.js';
 
 const base = (overrides: Partial<RecurrenceDefinition> = {}): RecurrenceDefinition => ({
   id: 'def-1',

@@ -1,6 +1,6 @@
 import { Temporal } from '@js-temporal/polyfill';
 import { z } from 'zod';
-import { civilDateSchema, uuidSchema } from './common';
+import { civilDateSchema, uuidSchema } from './common.js';
 export const occurrenceRangeSchema = z
   .object({
     from: civilDateSchema,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Temporal } from '@js-temporal/polyfill';
-import { calculateReminderInstants, deriveOccurrenceState, fixedClock } from '../index';
+import { calculateReminderInstants, deriveOccurrenceState, fixedClock } from '../index.js';
 
 const occurrence = (overrides: Partial<Parameters<typeof deriveOccurrenceState>[0]> = {}) => ({
   dueDate: '2026-11-20',

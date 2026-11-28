@@ -83,7 +83,7 @@ tasks:
     phase: 3
     priority: P0
     agent: software-engineer
-    status: in_progress
+    status: completed
     requirements: [FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-14, FR-15, FR-16, NFR-02, NFR-03, NFR-06, NFR-07]
     depends_on: [SUB-004]
     acceptance_criteria:
@@ -92,14 +92,19 @@ tasks:
       - Full REST endpoints with OpenAPI 3.1 spec, idempotency keys, optimistic concurrency, audit events, FX quotes, analytics, sync batch endpoint, and JSON/CSV export
       - Real PostgreSQL integration tests pass covering tenant isolation, idempotency, partial/reversal, concurrent updates, and deletion
     verification: [lint, typecheck, integration-tests, openapi-check]
-    evidence: []
+    evidence:
+      - "npm run lint / format:check / typecheck / build: pass"
+      - "npm run test:api: 8/8 suites pass on real Docker PostgreSQL 16 (forced RLS + subtrackers_app)"
+      - "npm run openapi:check: pass (39 synchronized OpenAPI 3.1 paths)"
+      - "npm audit: 0 vulnerabilities"
+      - "Live HTTP smoke test on port 3101 passed (listener stopped)"
 
   - id: SUB-006
     title: Implement React Native Expo app shell, design system, all P0 screens, offline sync, and notifications
     phase: 4
     priority: P0
     agent: software-engineer
-    status: pending
+    status: in_progress
     requirements: [FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, NFR-01, NFR-03, NFR-04, NFR-06]
     depends_on: [SUB-005]
     acceptance_criteria:

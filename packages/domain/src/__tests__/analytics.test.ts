@@ -4,7 +4,7 @@ import {
   type AnalyticsDefinition,
   type AnalyticsOccurrence,
   type AnalyticsTransaction,
-} from '../index';
+} from '../index.js';
 
 const ids = ['chatgpt', 'netflix', 'spotify', 'claude', 'icloud', 'internet'] as const;
 const labels = ['ChatGPT', 'Netflix', 'Spotify', 'Claude', 'iCloud', 'Internet'] as const;

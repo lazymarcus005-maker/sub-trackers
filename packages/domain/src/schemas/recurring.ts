@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { currencyCodeSchema, civilDateSchema, minorUnitsSchema, uuidSchema } from './common';
+import { currencyCodeSchema, civilDateSchema, minorUnitsSchema, uuidSchema } from './common.js';
 
 export const recurringTypeSchema = z.enum([
   'subscription',

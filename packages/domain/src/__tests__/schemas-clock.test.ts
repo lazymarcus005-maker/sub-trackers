@@ -40,7 +40,7 @@ import {
   transactionListQuerySchema,
   transactionReverseSchema,
   verifyEmailSchema,
-} from '../index';
+} from '../index.js';
 
 const uid = '11111111-1111-4111-8111-111111111111';
 describe('injected clock and boundary contracts', () => {

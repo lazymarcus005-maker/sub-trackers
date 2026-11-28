@@ -40,14 +40,17 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - name: Run API migration and integration tests when SUB-005 exists
+      - name: Create non-superuser runtime role
+        run: psql 'postgres://postgres:postgres_ci_only@127.0.0.1:5432/subtrackers' -c "CREATE ROLE subtrackers_app LOGIN PASSWORD 'subtrackers_runtime_ci_only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; GRANT CONNECT ON DATABASE subtrackers TO subtrackers_app; GRANT USAGE ON SCHEMA public TO subtrackers_app;"
+      - name: Run PostgreSQL migrations and real integration tests
+        env:
+          DATABASE_MIGRATION_URL: postgres://postgres:postgres_ci_only@127.0.0.1:5432/subtrackers
+          DATABASE_URL: postgres://subtrackers_app:subtrackers_runtime_ci_only@127.0.0.1:5432/subtrackers
+          JWT_ACCESS_SECRET: ci-only-secret-that-is-not-used-outside-the-ci-environment
         run: |
-          if [ -f apps/api/package.json ]; then
-            npm run db:migrate --workspace=@subtrackers/api
-            npm run test:api
-          else
-            echo 'API integration jobs will activate when SUB-005 adds apps/api.'
-          fi
+          npm run db:migrate --workspace=@subtrackers/api
+          npm run db:migrate --workspace=@subtrackers/api
+          npm run test:api
 
   mobile-native:
     runs-on: ubuntu-latest

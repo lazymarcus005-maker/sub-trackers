@@ -1,4 +1,4 @@
-import { currencyExponent, getCurrency } from './currency';
+import { currencyExponent, getCurrency } from './currency.js';
 
 export type MinorUnits = bigint;
 const unsignedWire = /^\d{1,18}$/;

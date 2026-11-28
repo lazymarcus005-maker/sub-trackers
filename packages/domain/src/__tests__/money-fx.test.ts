@@ -14,7 +14,7 @@ import {
   roundRationalHalfEven,
   subtractMinorUnits,
   toMinorUnitsWire,
-} from '../index';
+} from '../index.js';
 
 describe('currency and integer minor-unit money', () => {
   it('exposes ISO currency exponents and rejects unsupported currencies', () => {

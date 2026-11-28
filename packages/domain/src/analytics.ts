@@ -1,7 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill';
-import { latestFxQuote, resolveFx, roundRationalHalfEven, type FxQuote } from './fx';
-import type { RecurrenceDefinition } from './recurrence';
-import { deriveOccurrenceState, type OccurrenceForStatus } from './occurrence-status';
+import { latestFxQuote, resolveFx, roundRationalHalfEven, type FxQuote } from './fx.js';
+import type { RecurrenceDefinition } from './recurrence.js';
+import { deriveOccurrenceState, type OccurrenceForStatus } from './occurrence-status.js';
 
 export interface AnalyticsDefinition extends RecurrenceDefinition {
   name: string;

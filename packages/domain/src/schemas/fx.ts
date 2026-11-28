@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { civilDateSchema, currencyCodeSchema } from './common';
+import { civilDateSchema, currencyCodeSchema } from './common.js';
 export const fxRateDecimalSchema = z
   .string()
   .regex(/^(?:0|[1-9]\d*)(?:\.\d{1,10})?$/)

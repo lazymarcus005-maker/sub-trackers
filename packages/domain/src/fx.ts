@@ -1,5 +1,5 @@
 import { Temporal } from '@js-temporal/polyfill';
-import { currencyExponent } from './currency';
+import { currencyExponent } from './currency.js';
 
 export interface FxQuote {
   baseCurrency: string;

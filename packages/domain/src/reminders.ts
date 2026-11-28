@@ -1,5 +1,5 @@
 import { Temporal } from '@js-temporal/polyfill';
-import type { Clock } from './clock';
+import type { Clock } from './clock.js';
 
 export interface ReminderOccurrence {
   occurrenceId: string;

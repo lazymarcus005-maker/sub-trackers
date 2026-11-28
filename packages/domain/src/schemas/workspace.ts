@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { currencyCodeSchema, localeSchema, timezoneSchema } from './common';
+import { currencyCodeSchema, localeSchema, timezoneSchema } from './common.js';
 
 export const workspacePreferencesSchema = z
   .object({
