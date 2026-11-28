@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "SubTrackers",
+    "slug": "subtrackers",
+    "scheme": "subtrackers",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-notifications",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.subtrackers.app"
+    },
+    "android": {
+      "package": "com.subtrackers.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#183E38"
+      }
+    }
+  }
+}

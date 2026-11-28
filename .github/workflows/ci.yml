@@ -61,11 +61,6 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - name: Run native tests and Expo exports when SUB-006 exists
-        run: |
-          if [ -f apps/mobile/package.json ]; then
-            npm run test:mobile
-            npx expo export --platform ios --platform android --project-dir apps/mobile
-          else
-            echo 'Mobile test/export jobs will activate when SUB-006 adds apps/mobile.'
-          fi
+      - run: npm run test:mobile
+      - run: npx expo export --platform ios --platform android
+        working-directory: apps/mobile

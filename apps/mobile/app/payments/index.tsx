@@ -1,0 +1,91 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { api } from '../../src/api/client';
+import * as Crypto from 'expo-crypto';
+import { parseMajorAmount } from '@subtrackers/domain';
+import { Alert, Text, View } from 'react-native';
+import { Button, Card, Field, Label, Page } from '../../src/components/ui';
+export default function Transactions() {
+  const [correctionId, setCorrectionId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [paidDate, setPaidDate] = useState(new Date().toISOString().slice(0, 10));
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const q = useQuery({
+    queryKey: ['transactions'],
+    queryFn: () => api<{ items?: Record<string, unknown>[] }>('/api/v1/transactions?limit=100'),
+  });
+  return (
+    <Page title="Transactions">
+      <Card>
+        <Label>Date paid · Service · Actual · Currency · Method · Audit</Label>
+        {(q.data?.items ?? []).map((x) => (
+          <View key={String(x.id)} style={{ gap: 6, paddingVertical: 8 }}>
+            <Text>
+              {String(x.paidDate)} · {String(x.definitionName ?? 'Recurring')} ·{' '}
+              {String(x.amountMinor)} {String(x.currency)} · {String(x.entryKind)}
+            </Text>
+            {x.entryKind === 'payment' && !x.reversedTransactionId ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Button title="Reverse" variant="danger" onPress={() => reverse(x)} />
+                <Button
+                  title="Correct"
+                  variant="secondary"
+                  onPress={() => {
+                    setCorrectionId(String(x.id));
+                    setAmount('');
+                    setPaidDate(String(x.paidDate ?? new Date().toISOString().slice(0, 10)));
+                    setReason('');
+                  }}
+                />
+              </View>
+            ) : null}
+            {correctionId === String(x.id) ? (
+              <Card>
+                <Label>Correct payment</Label>
+                <Field label="Corrected amount" value={amount} onChangeText={setAmount} />
+                <Field label="Paid date · YYYY-MM-DD" value={paidDate} onChangeText={setPaidDate} />
+                <Field label="Reason" value={reason} onChangeText={setReason} />
+                {error ? <Text accessibilityRole="alert">{error}</Text> : null}
+                <Button title="Save correction" onPress={() => void correct(x)} />
+                <Button title="Cancel" variant="secondary" onPress={() => setCorrectionId('')} />
+              </Card>
+            ) : null}
+          </View>
+        ))}
+      </Card>
+    </Page>
+  );
+  function reverse(transaction: Record<string, unknown>) {
+    Alert.alert('Reverse payment?', 'A reversal is recorded as an audit entry.', [
+      { text: 'Keep payment', style: 'cancel' },
+      {
+        text: 'Reverse',
+        style: 'destructive',
+        onPress: () =>
+          void api(`/api/v1/transactions/${transaction.id}/reverse`, {
+            method: 'POST',
+            idempotencyKey: Crypto.randomUUID(),
+            body: JSON.stringify({ reason: 'User requested reversal' }),
+          }).then(() => q.refetch()),
+      },
+    ]);
+  }
+  async function correct(transaction: Record<string, unknown>) {
+    try {
+      const amountMinor = parseMajorAmount(
+        amount,
+        String(transaction.currency ?? 'THB'),
+      ).toString();
+      await api(`/api/v1/transactions/${transaction.id}/correct`, {
+        method: 'POST',
+        idempotencyKey: Crypto.randomUUID(),
+        body: JSON.stringify({ amountMinor, paidDate, reason }),
+      });
+      setCorrectionId('');
+      await q.refetch();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+}
