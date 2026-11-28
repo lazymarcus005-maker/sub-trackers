@@ -1,0 +1,35 @@
+{
+  "name": "subtrackers-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=26.8.1"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "format:check": "prettier --check package.json tsconfig.base.json eslint.config.mjs .prettierrc docker-compose.yml .github/workflows/ci.yml vitest.config.mts \"packages/domain/**/*.{ts,json,mjs}\" \"apps/api/**/*.{ts,json,mjs}\" \"scripts/*.mjs\" README.md \"apps/mobile/**/*.{ts,tsx,json,cjs}\"",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test:domain && npm run test:api && npm run test:mobile",
+    "test:domain": "vitest run --project domain --coverage",
+    "test:api": "npm run test --workspace=@subtrackers/api",
+    "test:mobile": "npm run test --workspace=@subtrackers/mobile",
+    "build": "npm run build --workspaces --if-present",
+    "openapi:check": "npm run openapi:check --workspace=@subtrackers/api",
+    "db:migrate": "npm run db:migrate --workspace=@subtrackers/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@vitest/coverage-v8": "^4.0.14",
+    "eslint": "^9.39.1",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.1",
+    "vitest": "^4.0.14"
+  }
+}

@@ -1,0 +1,66 @@
+name: CI
+on:
+  push:
+    branches: [main, feat/subtrackers-mvp]
+  pull_request:
+
+jobs:
+  foundation-domain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run test:domain
+      - run: npm run openapi:check
+
+  api-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: subtrackers
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d subtrackers"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Create non-superuser runtime role
+        run: psql 'postgres://postgres:postgres_ci_only@127.0.0.1:5432/subtrackers' -c "CREATE ROLE subtrackers_app LOGIN PASSWORD 'subtrackers_runtime_ci_only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; GRANT CONNECT ON DATABASE subtrackers TO subtrackers_app; GRANT USAGE ON SCHEMA public TO subtrackers_app;"
+      - name: Run PostgreSQL migrations and real integration tests
+        env:
+          DATABASE_MIGRATION_URL: postgres://postgres:postgres_ci_only@127.0.0.1:5432/subtrackers
+          DATABASE_URL: postgres://subtrackers_app:subtrackers_runtime_ci_only@127.0.0.1:5432/subtrackers
+          JWT_ACCESS_SECRET: ci-only-secret-that-is-not-used-outside-the-ci-environment
+        run: |
+          npm run db:migrate --workspace=@subtrackers/api
+          npm run db:migrate --workspace=@subtrackers/api
+          npm run test:api
+
+  mobile-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run test:mobile
+      - run: npx expo export --platform ios --platform android
+        working-directory: apps/mobile
